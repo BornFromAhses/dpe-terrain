@@ -724,7 +724,7 @@ details summary {
   border: 1px solid var(--ligne);
   border-radius: 12px;
   background: #fff;
-  scroll-margin-top: 140px;
+  scroll-margin-top: calc(var(--hb, 72px) + 76px);
 }
 .carte.open {
   border-color: var(--marque-2);
