@@ -21,6 +21,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vitest run
+      - run: node scripts/hash-acces.mjs
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

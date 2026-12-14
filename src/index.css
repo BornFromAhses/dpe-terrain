@@ -1447,3 +1447,18 @@ details summary {
     print-color-adjust: exact;
   }
 }
+
+/* ---------- écran de mot de passe ---------- */
+.verrou {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+  background: var(--marque);
+}
+.verrou form {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 0.8rem;
+  padding-bottom: 1.3rem;
+}
