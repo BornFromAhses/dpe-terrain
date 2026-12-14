@@ -46,8 +46,8 @@ export function nouveauDossier(n: number): Dossier {
   };
 }
 
-/** Maison de démonstration (années 80, chaudière gaz) pour découvrir l'app. */
-export function dossierDemo(): Dossier {
+/** Maison de test (années 80, chaudière gaz), référence stable des tests du moteur. */
+export function dossierTest(): Dossier {
   const d = nouveauDossier(0);
   d.reference = 'DÉMO';
   d.commanditaire.nom = 'M. et Mme Martin';
@@ -132,6 +132,178 @@ export function dossierDemo(): Dossier {
       mixteAvec: d.chauffages[0].id,
       source: 'mesure'
     }
+  ];
+  return d;
+}
+
+/**
+ * Maison de démonstration : reprise du DPE 8986 V2 (visite du 30/10/2026, 283 kWh/m²/an E, 36 kg D).
+ * Les valeurs saisies sont celles du rapport ; ce que l'app ne sait pas encore saisir (masques solaires,
+ * ponts thermiques mesurés, largeurs de dormant…) et les remarques du propriétaire sont dans les notes.
+ */
+export function dossierDemo(): Dossier {
+  const d = nouveauDossier(0);
+  d.reference = 'DÉMO · 8986 V2';
+  d.statut = 'TERRAIN_EN_COURS';
+  d.dateVisite = '2026-10-30';
+  d.dateEtablissement = '2026-11-02';
+  d.commanditaire.nom = 'Propriétaire (démonstration)';
+  d.adresse = { label: 'Impasse des Prés 69690 Courzieu', codePostal: '69690', commune: 'Courzieu', complement: 'Parcelle AD 62' };
+  d.general = { ...d.general, periode: '2', annee: 1972, sref: 126.75, hsp: 2.58, niveaux: 1, zone: '3', altitude: '1' };
+
+  const R = 'Remarque du propriétaire : ';
+  const mur = (libelle: string, piece: string, orientation: string, adjacence: string, surface: number, isolation: Dossier['murs'][0]['isolation'], extra: Partial<Dossier['murs'][0]> = {}) => ({
+    id: uid(),
+    libelle,
+    piece,
+    photos: [],
+    orientation,
+    adjacence,
+    surface,
+    materiau: '9',
+    epaisseurStructure: 30,
+    doublage: '1',
+    isolation,
+    ...extra
+  });
+  const iti4 = iso('epaisseur', { source: 'mesure', epaisseur: 4, typeIsolation: '3' });
+  const non = iso('non_isole', { source: 'mesure' });
+  d.murs = [
+    mur('Mur 1 Sud', 'Salon + SAM', '1', '10', 9.9, non, {
+      lnc: { aiu: 9.9, aue: 9.9, cfg: '10' },
+      note: `Donne sur la véranda (espace tampon solarisé Sud, parois non isolées). ${R}un seul mur au sud, sans contact avec l’extérieur, véranda sur toute la longueur.`
+    }),
+    mur('Mur 2 Sud', 'Salon + SAM', '1', '1', 2, non, { doublage: '3', note: `${R}ce mur n’existe pas (un seul mur au sud).` }),
+    mur('Mur 3 Nord', 'Ch. P + Ch. D', '2', '1', 15, iti4, { note: 'Isolant : BA13 + 40 mm de laine de roche.' }),
+    mur('Mur 4 Ouest', 'Salon + SAM + Entrée', '4', '1', 31, non, {
+      note: `${R}surface (4,4 + 3,5 + 1,9) × 2,5 = 24,5 m² ; enduit Granomural dense 3 mm, λ = 0,066 W/(m·K).`
+    }),
+    mur('Mur 5 Ouest', 'Ch. P + Ch. C', '4', '1', 9, iti4, { note: `Isolant : BA13 + 40 mm de laine de roche. ${R}surface (3,6 + 3,7) × 2,5 = 18,3 m².` }),
+    mur('Mur 6 Est', 'Ch. D', '3', '8', 12, iti4, {
+      lnc: { aiu: 12, aue: 50, cfg: '4' },
+      note: 'Donne sur le garage (Aiu 12 m² et Aue 50 m², non isolés). Isolant : BA13 + 40 mm de laine de roche.'
+    }),
+    mur('Mur 7 Est', 'SAS', '3', '4', 8, non, { lnc: { aiu: 8, aue: 8, cfg: '2' }, note: `Donne sur un local à usage autre que d’habitation. ${R}espaces clos sans contact avec l’extérieur.` }),
+    mur('Mur 8 Est', 'WC + SDB + Cuisine + SAM', '3', '1', 23.87, non, { doublage: '3', note: `${R}enduit Granomural dense, λ = 0,066 W/(m·K).` })
+  ];
+  const M = Object.fromEntries(d.murs.map((m, i) => [i + 1, m.id]));
+
+  d.planchersBas = [
+    {
+      id: uid(),
+      libelle: 'Plancher sur vide sanitaire',
+      photos: [],
+      adjacence: '3',
+      surface: 130,
+      type: '11',
+      perimetre: 82,
+      isolation: iso('periode', { periodeIsolation: '2' }),
+      note: `Isolation sous chape flottante, année d’isolation par défaut (1948-1974). Surface déperditive 130 m². ${R}périmètre de la maison (17,80 + 7,40) × 2 = 50,4 m, dont 6 m contre le garage chauffé par la chaudière et 7,5 m protégés par la véranda, soit 36,4 m exposés.`
+    }
+  ];
+  d.planchersHauts = [
+    {
+      id: uid(),
+      libelle: 'Plafond sous comble faiblement ventilé',
+      photos: [],
+      adjacence: '12',
+      surface: 130,
+      type: '10',
+      lnc: { aiu: 130, aue: 170, cfg: '4' },
+      isolation: iso('epaisseur', { source: 'mesure', epaisseur: 40, typeIsolation: '4' }),
+      note: 'Plafond sous solives bois, 40 cm d’isolant. Comble : Aiu 130 m², Aue 170 m² non isolée.'
+    }
+  ];
+
+  const T62 = `${R}menuiseries Tryba T62, dormant de 62 mm (et non 5 cm).`;
+  const baie = (libelle: string, piece: string, mur: number, orientation: string, surface: number, typeBaie: string, fermeture: string, note: string, gaz = '2') => ({
+    id: uid(),
+    libelle,
+    piece,
+    photos: [],
+    murId: M[mur],
+    orientation,
+    surface,
+    nombre: 1,
+    typeBaie,
+    menuiserie: '5',
+    vitrage: '2',
+    gaz,
+    epaisseurLame: 16,
+    vir: false,
+    pose: '2',
+    fermeture,
+    uw: 1.3,
+    sourceUw: 'justificatif' as const,
+    note
+  });
+  d.baies = [
+    baie('Fenêtre 1 Est', '', 8, '3', 1.3, '5', '3', `Masque lointain homogène 60-90°. ${R}cette fenêtre n’existe pas.`),
+    baie('Fenêtre 2 Est', 'WC', 8, '3', 0.33, '4', '1', `Oscillante. Masque lointain homogène 60-90°. ${T62}`),
+    baie('Fenêtre 3 Est', 'SDB', 8, '3', 0.5, '4', '1', `Oscillante. Masque lointain homogène 60-90°. ${T62}`),
+    baie('Fenêtre 4 Sud', '', 1, '1', 0.5, '4', '1', `Masque lointain homogène 60-90°. ${R}cette fenêtre n’existe pas.`),
+    baie('Fenêtre 5 Nord', 'Ch. P', 3, '2', 2, '4', '3', `Masque lointain homogène 30-60°. ${R}lame argon/krypton comme les autres fenêtres (saisie « air » au rapport). ${T62}`, '1'),
+    baie('Fenêtre 6 Nord', 'Ch. D', 3, '2', 2, '4', '3', `Masque lointain homogène 30-60°. ${T62}`),
+    baie('Fenêtre 7 Ouest', 'Ch. P', 5, '5', 2, '4', '3', `Inclinaison saisie ≤ 25° au rapport, donc comptée horizontale. Masque lointain 0-15°. ${T62}`),
+    baie('Fenêtre 8 Ouest', 'Ch. C', 4, '4', 2, '4', '3', `Masque lointain 0-15°. ${T62}`),
+    baie('Fenêtre 9 Ouest', 'Salon', 4, '4', 2, '4', '3', `Baie sous balcon ou auvent (avancée < 2 m), masque lointain 0-15°. ${T62}`),
+    baie('Fenêtre 10 Ouest', 'SAM', 4, '4', 2, '4', '3', `Baie sous balcon ou auvent (avancée < 2 m), masque lointain 0-15°. ${T62}`),
+    baie('Fenêtre 11 Est', 'Cuisine', 8, '3', 2, '4', '3', `Masque lointain 30-60°. ${T62}`),
+    baie('Porte-fenêtre 1 Sud', 'Salon', 1, '1', 3.3, '8', '3', `Baie en fond et flanc de loggia (< 2 m), masque lointain 60-90°. ${R}surface 2,7 m² dont 1,6 m² de vitrage ; entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`),
+    baie('Porte-fenêtre 2 Sud', 'SAM', 1, '1', 3.3, '8', '3', `Baie en fond et flanc de loggia (< 2 m), masque lointain 0-15°. ${R}entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`)
+  ];
+  d.portes = [
+    { id: uid(), libelle: 'Porte 1 (entrée)', photos: [], murId: M[4], surface: 2, type: '13', pose: '2', adjacence: '1', note: `Joints d’étanchéité. ${R}porte Bel’M Haute Isolation, U = 0,907 (document fourni), 90 cm de large.` },
+    { id: uid(), libelle: 'Porte 2 (SAS)', photos: [], murId: M[7], surface: 2, type: '2', pose: '2', adjacence: '4', note: `Joints d’étanchéité. ${R}sans contact avec l’extérieur, à considérer comme une porte intérieure ; 80 cm de large.` }
+  ];
+  d.ventilation = { type: '5', plusieursFacades: true, source: 'mesure', photos: [] };
+  d.chauffages = [
+    {
+      id: uid(),
+      libelle: 'Chaudière électrique + insert bois en appoint',
+      photos: [],
+      generateur: '106',
+      appoint: '23',
+      energie: '1',
+      emetteur: '38',
+      part: 63.75 / 126.75,
+      reseauIsole: false,
+      regulationPiece: true,
+      intermittence: '1',
+      source: 'mesure',
+      note: `Chaudière électrique 1995 (estimée), insert bûches « avant 1990 » (1972 au rapport). Radiateurs bitube avec robinets thermostatiques, distribution > 65 °C. Surface chauffée 63,75 m². ${R}insert installé en mai 1999 (facture fournie).`
+    },
+    {
+      id: uid(),
+      libelle: 'Chaudière fioul (relève)',
+      photos: [],
+      generateur: '79',
+      energie: '3',
+      emetteur: '38',
+      part: 63 / 126.75,
+      reseauIsole: false,
+      regulationPiece: true,
+      intermittence: '2',
+      source: 'mesure',
+      note: `Chaudière fioul standard 1995 (estimée), sans ventouse ni veilleuse, programmateur sans réduit. Surface chauffée 63 m². ${R}régulation différentielle avec sonde extérieure, eau régulée sous 60 °C ; émetteurs de la même année que le générateur.`
+    }
+  ];
+  d.ecs = [
+    {
+      id: uid(),
+      libelle: 'Ballon électrique 200 L',
+      photos: [],
+      generateur: '71',
+      energie: '1',
+      volume: 200,
+      dansVolumeChauffe: false,
+      source: 'mesure',
+      note: `Ballon vertical catégorie C, production hors volume habitable. ${R}installé en 2008 (facture fournie), pas en 1972.`
+    }
+  ];
+  d.scenarios = [
+    { travaux: ['murs_ite', 'cet', 'pac'] },
+    { travaux: ['murs_ite', 'cet', 'pac'], justification: 'Le rapport ajoute un chauffe-eau solaire (pack 2, 5 700 à 8 600 €), absent du catalogue de l’app.' }
   ];
   return d;
 }

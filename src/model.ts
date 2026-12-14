@@ -107,6 +107,7 @@ export interface Chauffage extends Element {
   regulationPiece: boolean;
   intermittence: string; // enum equipement_intermittence
   puissance?: number; // kW (plaque)
+  appoint?: string; // enum type_generateur_ch d'un insert ou poêle bois en appoint (cfg 3)
   source: Source;
 }
 

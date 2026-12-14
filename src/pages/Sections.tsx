@@ -680,6 +680,17 @@ export function Chauffages({ d, update, locked, focusId }: SectionProps) {
                   <Field label="Énergie">
                     <span className="valeur">{label('type_energie', c.energie)}</span>
                   </Field>
+                  {fam.id !== 'poele_bois' && (
+                    <Field label="Appoint bois (insert, poêle)" wide>
+                      <Select
+                        value={c.appoint ?? ''}
+                        disabled={locked}
+                        placeholder="Aucun"
+                        options={[...(c.appoint ? [{ value: '', label: 'Aucun' }] : []), ...modelesCh(FAMILLES_CH.find((f) => f.id === 'poele_bois')!)]}
+                        onChange={(a) => set({ appoint: a || undefined })}
+                      />
+                    </Field>
+                  )}
                   <Field label="Part de la surface chauffée">
                     <Num value={Math.round(c.part * 100)} disabled={locked} unit="%" onChange={(p) => set({ part: Math.min(100, p ?? 0) / 100 })} />
                   </Field>

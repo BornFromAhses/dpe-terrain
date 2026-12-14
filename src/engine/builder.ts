@@ -272,7 +272,7 @@ export function buildDpe(d: Dossier) {
         reference: `CH${i}`,
         surface_chauffee: surf,
         nombre_niveau_installation_ch: g.niveaux,
-        enum_cfg_installation_ch_id: '1',
+        enum_cfg_installation_ch_id: c.appoint ? '3' : '1',
         cle_repartition_ch: 1,
         enum_type_installation_id: '1',
         enum_methode_calcul_conso_id: '1'
@@ -311,7 +311,23 @@ export function buildDpe(d: Dossier) {
               enum_lien_generateur_emetteur_id: '1'
             },
             ...(c.puissance ? { donnee_intermediaire: { pn: c.puissance * 1000 } } : {})
-          }
+          },
+          ...(c.appoint
+            ? [
+                {
+                  donnee_entree: {
+                    description: ENUMS.type_generateur_ch[c.appoint],
+                    reference: `CH${i}-A`,
+                    enum_type_generateur_ch_id: c.appoint,
+                    enum_usage_generateur_id: '1',
+                    enum_type_energie_id: '4',
+                    position_volume_chauffe: 1,
+                    enum_methode_saisie_carac_sys_id: '1',
+                    enum_lien_generateur_emetteur_id: '1'
+                  }
+                }
+              ]
+            : [])
         ]
       }
     };

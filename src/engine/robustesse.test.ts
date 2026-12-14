@@ -1,20 +1,20 @@
 import { expect, test } from 'vitest';
 import { calculer } from './calcul';
-import { dossierDemo, nouveauDossier } from '../sample';
+import { dossierTest, nouveauDossier } from '../sample';
 
 // Aucune saisie partielle ne doit faire planter l'interface : soit un résultat, soit un message.
 test('saisies partielles ou extrêmes', () => {
-  const cas = [nouveauDossier(1), dossierDemo()];
-  const d = dossierDemo();
+  const cas = [nouveauDossier(1), dossierTest()];
+  const d = dossierTest();
   d.baies[0].surface = 0;
   cas.push(d);
-  const e = dossierDemo();
+  const e = dossierTest();
   e.general.sref = 18;
   cas.push(e);
-  const f = dossierDemo();
+  const f = dossierTest();
   f.murs.forEach((m) => (m.isolation = { methode: 'u', source: 'justificatif', u: 0.2 }));
   cas.push(f);
-  const g = dossierDemo();
+  const g = dossierTest();
   g.chauffages.push({ ...g.chauffages[0], id: 'x', generateur: '100', energie: '1', emetteur: '3', part: 0.3 });
   g.chauffages[0].part = 0.7;
   cas.push(g);

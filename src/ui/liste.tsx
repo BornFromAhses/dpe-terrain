@@ -83,6 +83,10 @@ export function Liste<T extends Element>({
                   </label>
                 </div>
                 {editeur(x, set(x.id))}
+                <label className="field">
+                  <span className="field-label">Notes</span>
+                  <textarea className="input" rows={3} value={x.note ?? ''} placeholder="Observations, justificatifs, réserves…" disabled={disabled} onChange={(e) => set(x.id)({ note: e.target.value } as Partial<T>)} />
+                </label>
                 {!disabled && (
                   <div className="carte-actions">
                     <button
