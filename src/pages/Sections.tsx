@@ -11,6 +11,9 @@ import {
   FAMILLES_ECS,
   FERMETURES,
   GAZ,
+  INCLINAISONS,
+  LIAISONS,
+  MASQUES_PROCHES,
   INERTIES,
   INTERMITTENCES,
   LNC_CFG,
@@ -40,10 +43,10 @@ import {
   zonePourDepartement,
   type Option
 } from '../engine/catalog';
-import { isLnc, surfaceNetteMur, surfaceOuvertures } from '../engine/builder';
+import { SECTEURS_MASQUE, isLnc, pontsThermiques, surfaceNetteMur, surfaceOuvertures } from '../engine/builder';
 import { estParDefaut } from '../lib/controle';
 import { altitude, chercherAdresse, type AdresseBan } from '../lib/geo';
-import type { Baie, Chauffage, Clim, Dossier, Ecs, Lnc, Mur, PlancherBas, PlancherHaut, Porte } from '../model';
+import type { Baie, Chauffage, Clim, Dossier, Ecs, Lnc, Mur, PlancherBas, PlancherHaut, PontThermique, Porte, Veranda as VerandaT } from '../model';
 import { uid } from '../model';
 import { Choix, Field, Num, Select, SOURCES, Text, Toggle } from '../ui/fields';
 import { Liste } from '../ui/liste';
@@ -270,7 +273,180 @@ function LncEditor({ lnc, surface, onChange, disabled }: { lnc?: Lnc; surface: n
 const isoInit = () => ({ methode: 'inconnue' as const, source: 'defaut' as const });
 const defautBadge = (d: Dossier) => (x: { id: string }) => (estParDefaut(d, x.id) ? 'Valeur par défaut' : undefined);
 
-export function Murs({ d, update, locked, focusId }: SectionProps) {
+export function Murs(props: SectionProps) {
+  const { d } = props;
+  return (
+    <>
+      <MursListe {...props} />
+      {(d.veranda || d.murs.some((m) => m.adjacence === '10')) && <Veranda {...props} />}
+    </>
+  );
+}
+
+function Veranda({ d, update, locked }: SectionProps) {
+  const v = d.veranda;
+  const set = (p: Partial<VerandaT>) => update((x) => (x.veranda = { ...x.veranda!, ...p }), 'veranda');
+  if (!v)
+    return (
+      <section className="bloc">
+        <h2>Véranda (espace tampon solarisé)</h2>
+        <p className="intro">Un mur donne sur une véranda : décrivez-la pour compter ses apports solaires (3CL §6.3).</p>
+        {!locked && (
+          <button type="button" className="btn" onClick={() => update((x) => (x.veranda = { cfg: '10', menuiserie: '5', vitrage: '2', vir: false, baies: [] }), 'veranda')}>
+            Décrire la véranda
+          </button>
+        )}
+      </section>
+    );
+  return (
+    <section className="bloc">
+      <h2>Véranda (espace tampon solarisé)</h2>
+      <div className="grid">
+        <Field label="Isolation et orientation" wide>
+          <Select value={v.cfg} disabled={locked} options={LNC_CFG.filter((o) => +o.value >= 6)} onChange={(cfg) => set({ cfg })} />
+        </Field>
+        <Field label="Menuiseries de la véranda">
+          <Select value={v.menuiserie} disabled={locked} options={MENUISERIES} onChange={(menuiserie) => set({ menuiserie })} />
+        </Field>
+        <Field label="Vitrage">
+          <Select value={v.vitrage} disabled={locked} options={VITRAGES.slice(0, 3)} onChange={(vitrage) => set({ vitrage })} />
+        </Field>
+        <Field label="Vitrage peu émissif" wide>
+          <Toggle checked={v.vir} disabled={locked} onChange={(vir) => set({ vir })} label="Couche à isolation renforcée (VIR)" />
+        </Field>
+      </div>
+      <h3 className="sous-titre">Parois vitrées de la véranda vers l’extérieur</h3>
+      {v.baies.map((b, k) => (
+        <div className="ligne-masque" key={b.id}>
+          <Field label="Orientation">
+            <Select value={b.orientation} disabled={locked} options={ORIENTATIONS} onChange={(orientation) => set({ baies: v.baies.map((x, j) => (j === k ? { ...x, orientation } : x)) })} />
+          </Field>
+          <Field label="Inclinaison">
+            <Select value={b.inclinaison} disabled={locked} options={INCLINAISONS} onChange={(inclinaison) => set({ baies: v.baies.map((x, j) => (j === k ? { ...x, inclinaison } : x)) })} />
+          </Field>
+          <Field label="Surface">
+            <Num value={b.surface} disabled={locked} unit="m²" calc onChange={(surface) => set({ baies: v.baies.map((x, j) => (j === k ? { ...x, surface: surface ?? 0 } : x)) })} />
+          </Field>
+          {!locked && (
+            <button type="button" className="btn ghost danger" onClick={() => set({ baies: v.baies.filter((_, j) => j !== k) })}>
+              Retirer
+            </button>
+          )}
+        </div>
+      ))}
+      {!locked && (
+        <div className="carte-actions">
+          <button type="button" className="btn ghost" onClick={() => set({ baies: [...v.baies, { id: uid(), orientation: '1', inclinaison: '3', surface: 0, nombre: 1 }] })}>
+            + Paroi vitrée
+          </button>
+          <button type="button" className="btn ghost danger" onClick={() => update((x) => delete x.veranda, 'veranda')}>
+            Supprimer la véranda
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Ponts thermiques */
+
+const AUTRES_PT: Record<string, (d: Dossier) => { id: string; libelle: string }[]> = {
+  '1': (d) => d.planchersBas,
+  '2': () => [],
+  '3': (d) => d.planchersHauts,
+  '4': () => [],
+  '5': (d) => [...d.baies, ...d.portes]
+};
+
+/** Ponts thermiques forfaitaires de l'app, convertis en liste éditable. */
+function pontsDepuisParois(d: Dossier): PontThermique[] {
+  const parRef = (r: string) => {
+    const m = /^(M|PB|PH|B|P)(\d+)$/.exec(r)!;
+    const l = { M: d.murs, PB: d.planchersBas, PH: d.planchersHauts, B: d.baies, P: d.portes }[m[1] as 'M'];
+    return l[+m[2]].id;
+  };
+  return pontsThermiques(d).map(({ donnee_entree: p }) => ({
+    id: uid(),
+    libelle: String(p.description),
+    photos: [],
+    liaison: String(p.enum_type_liaison_id),
+    murId: parRef(String(p.reference_1)),
+    autreId: p.reference_2 ? parRef(String(p.reference_2)) : undefined,
+    longueur: Number(p.l)
+  }));
+}
+
+export function Ponts({ d, update, locked, focusId }: SectionProps) {
+  const murs: Option[] = d.murs.map((m) => ({ value: m.id, label: m.libelle }));
+  if (!d.ponts)
+    return (
+      <section className="bloc">
+        <h2>Ponts thermiques</h2>
+        <p className="intro">
+          Pour l’instant, l’app estime les liaisons à partir des parois (longueurs déduites des surfaces). Relevez-les pour saisir chaque liaison avec sa longueur mesurée (3CL §3.4).
+        </p>
+        {!locked && (
+          <button type="button" className="btn" onClick={() => update((x) => (x.ponts = pontsDepuisParois(x)), 'ponts')}>
+            Relever les ponts thermiques
+          </button>
+        )}
+      </section>
+    );
+  return (
+    <section className="bloc">
+      <h2>Ponts thermiques</h2>
+      <p className="intro">Une ligne par liaison. Le coefficient k vient des tables de la méthode selon l’isolation des parois, la pose et le dormant des menuiseries.</p>
+      <Liste<PontThermique>
+        items={d.ponts}
+        focusId={focusId}
+        disabled={locked}
+        onChange={(ponts, champ) => update((x) => (x.ponts = ponts), champ)}
+        ajouter="Ajouter un pont thermique"
+        vide="Aucun pont thermique."
+        nouveau={() => ({ id: uid(), libelle: `Pont thermique ${d.ponts!.length + 1}`, photos: [], liaison: '1', murId: d.murs[0]?.id ?? '', autreId: d.planchersBas[0]?.id, longueur: 0 })}
+        resume={(p) => (
+          <>
+            {court(label('type_liaison', p.liaison), 30)} · {p.longueur.toFixed(2).replace('.', ',')} m
+          </>
+        )}
+        alerte={(p) => (!p.murId || p.longueur <= 0 ? 'À compléter' : undefined)}
+        editeur={(p, set) => {
+          const autres = AUTRES_PT[p.liaison](d).map((x) => ({ value: x.id, label: x.libelle }));
+          return (
+            <div className="grid">
+              <Field label="Liaison" wide>
+                <Select value={p.liaison} disabled={locked} options={LIAISONS} onChange={(liaison) => set({ liaison, autreId: AUTRES_PT[liaison](d)[0]?.id })} />
+              </Field>
+              <Field label="Mur">
+                <Select value={p.murId} disabled={locked} options={murs} onChange={(murId) => set({ murId })} />
+              </Field>
+              {autres.length > 0 && (
+                <Field label={p.liaison === '5' ? 'Menuiserie' : 'Plancher'}>
+                  <Select value={p.autreId} disabled={locked} options={autres} onChange={(autreId) => set({ autreId })} />
+                </Field>
+              )}
+              <Field label="Longueur">
+                <Num value={p.longueur} disabled={locked} unit="m" calc onChange={(longueur) => set({ longueur: longueur ?? 0 })} />
+              </Field>
+              <Field label="k justifié (facultatif)" hint="Laissez vide pour la valeur des tables">
+                <Num value={p.k} disabled={locked} unit="W/m.K" onChange={(k) => set({ k: k || undefined })} />
+              </Field>
+            </div>
+          );
+        }}
+      />
+      {!locked && (
+        <div className="carte-actions">
+          <button type="button" className="btn ghost danger" onClick={() => update((x) => delete x.ponts, 'ponts')}>
+            Revenir aux valeurs estimées par l’app
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MursListe({ d, update, locked, focusId }: SectionProps) {
   return (
     <section className="bloc">
       <h2>Murs</h2>
@@ -527,6 +703,59 @@ export function Baies({ d, update, locked, focusId }: SectionProps) {
                   <Field label="Uw justifié (facultatif)" hint="Laissez vide pour la valeur des tables">
                     <Num value={b.uw} disabled={locked} unit="W/m².K" onChange={(uw) => set({ uw: uw || undefined, sourceUw: uw ? 'justificatif' : 'defaut' })} />
                   </Field>
+                  <Field label="Inclinaison du vitrage">
+                    <Select value={b.inclinaison ?? (b.orientation === '5' ? '4' : '3')} disabled={locked} options={INCLINAISONS} onChange={(inclinaison) => set({ inclinaison })} />
+                  </Field>
+                  <Field label="Largeur du dormant" hint="Pont thermique menuiserie / mur">
+                    <Num value={b.largeurDormant ?? 5} disabled={locked} unit="cm" onChange={(largeurDormant) => set({ largeurDormant })} />
+                  </Field>
+                  <Field label="Retour d’isolant" wide>
+                    <Toggle checked={!!b.retourIsolation} disabled={locked} onChange={(retourIsolation) => set({ retourIsolation })} label="Isolant en retour sur le tableau de la baie" />
+                  </Field>
+                </div>
+                <h3 className="sous-titre">Masques solaires</h3>
+                <div className="grid">
+                  <Field label="Masque proche" wide>
+                    <Select
+                      value={b.masqueProche?.type ?? ''}
+                      disabled={locked}
+                      options={MASQUES_PROCHES}
+                      onChange={(t) => set({ masqueProche: t ? { type: t as NonNullable<Baie['masqueProche']>['type'], avancee: b.masqueProche?.avancee } : undefined })}
+                    />
+                  </Field>
+                  {(b.masqueProche?.type === 'balcon' || b.masqueProche?.type === 'auvent') && (
+                    <Field label="Avancée du masque">
+                      <Num value={b.masqueProche.avancee} disabled={locked} unit="m" onChange={(avancee) => set({ masqueProche: { ...b.masqueProche!, avancee } })} />
+                    </Field>
+                  )}
+                  <Field label="Masque lointain homogène" hint="Hauteur angulaire α ; vide s’il n’y en a pas">
+                    <Num value={b.masqueLointain} disabled={locked} unit="°" onChange={(masqueLointain) => set({ masqueLointain })} />
+                  </Field>
+                  {(b.masquesNonHomogenes ?? []).map((m, k) => (
+                    <div className="ligne-masque" key={k}>
+                      <Field label={`Masque non homogène ${k + 1}`}>
+                        <Select
+                          value={String(m.secteur)}
+                          disabled={locked}
+                          options={SECTEURS_MASQUE(b.orientation).map((l, i) => ({ value: String(i), label: l }))}
+                          onChange={(v) => set({ masquesNonHomogenes: b.masquesNonHomogenes!.map((x, j) => (j === k ? { ...x, secteur: +v } : x)) })}
+                        />
+                      </Field>
+                      <Field label="Hauteur α">
+                        <Num value={m.hauteur} disabled={locked} unit="°" onChange={(h) => set({ masquesNonHomogenes: b.masquesNonHomogenes!.map((x, j) => (j === k ? { ...x, hauteur: h ?? 0 } : x)) })} />
+                      </Field>
+                      {!locked && (
+                        <button type="button" className="btn ghost danger" onClick={() => set({ masquesNonHomogenes: b.masquesNonHomogenes!.filter((_, j) => j !== k) })}>
+                          Retirer
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!locked && b.orientation !== '5' && (
+                    <button type="button" className="btn ghost" onClick={() => set({ masquesNonHomogenes: [...(b.masquesNonHomogenes ?? []), { secteur: 0, hauteur: 30 }] })}>
+                      + Masque lointain non homogène
+                    </button>
+                  )}
                 </div>
                 <Field label="Preuves (étiquette de vitrage, intercalaire)" wide>
                   <Photos dossierId={d.id} ids={b.photos} libelle={b.libelle} disabled={locked} onChange={(photos) => set({ photos }, 'photos')} />
@@ -572,6 +801,12 @@ export function Baies({ d, update, locked, focusId }: SectionProps) {
                 <Field label="U justifié (facultatif)">
                   <Num value={p.u} disabled={locked} unit="W/m².K" onChange={(u) => set({ u: u || undefined })} />
                 </Field>
+                <Field label="Largeur du dormant">
+                  <Num value={p.largeurDormant ?? 5} disabled={locked} unit="cm" onChange={(largeurDormant) => set({ largeurDormant })} />
+                </Field>
+                <Field label="Retour d’isolant">
+                  <Toggle checked={!!p.retourIsolation} disabled={locked} onChange={(retourIsolation) => set({ retourIsolation })} label="Isolant en retour sur le tableau" />
+                </Field>
               </div>
               <Field label="Preuves" wide>
                 <Photos dossierId={d.id} ids={p.photos} libelle={p.libelle} disabled={locked} onChange={(photos) => set({ photos }, 'photos')} />
@@ -608,12 +843,27 @@ export function Ventilation({ d, update, locked }: SectionProps) {
         <Select value={v.type} disabled={locked} options={VENTILATIONS} onChange={(type) => set({ type })} />
       </Field>
       <Toggle checked={v.plusieursFacades} disabled={locked} onChange={(plusieursFacades) => set({ plusieursFacades })} label="Logement exposé sur plusieurs façades" />
+      <Field label="Perméabilité à l’air mesurée Q4Pa-surf (facultatif)" hint="Test d’étanchéité de moins de deux ans ; vide pour la valeur des tables" wide>
+        <Num value={v.q4pa} disabled={locked} unit="m³/h.m²" onChange={(q4pa) => set({ q4pa: q4pa || undefined })} />
+      </Field>
       <Field label="Preuves (bouches, caisson, étiquette)" wide>
         <Photos dossierId={d.id} ids={v.photos} libelle="Ventilation" disabled={locked} onChange={(photos) => set({ photos })} />
       </Field>
     </section>
   );
 }
+
+const TEMP_DISTRIBUTION: Option[] = [
+  { value: '2', label: 'Basse température' },
+  { value: '3', label: 'Moyenne température' },
+  { value: '4', label: 'Haute température (65 °C et plus)' }
+];
+const PERIODES_EMETTEUR: Option[] = [
+  { value: '1', label: 'Avant 1981' },
+  { value: '2', label: 'Entre 1981 et 2000' },
+  { value: '3', label: 'Après 2000' }
+];
+const COMBUSTION = ['2', '3', '4', '5', '6', '7', '9', '10', '11', '13', '14'];
 
 export function Chauffages({ d, update, locked, focusId }: SectionProps) {
   return (
@@ -704,8 +954,23 @@ export function Chauffages({ d, update, locked, focusId }: SectionProps) {
                     <Toggle checked={c.regulationPiece} disabled={locked} onChange={(regulationPiece) => set({ regulationPiece })} label="Régulation pièce par pièce (robinets thermostatiques, thermostats)" />
                   </Field>
                   {fam.central && (
-                    <Field label="Réseau de distribution" wide>
-                      <Toggle checked={c.reseauIsole} disabled={locked} onChange={(reseauIsole) => set({ reseauIsole })} label="Réseau isolé en dehors du volume chauffé" />
+                    <>
+                      <Field label="Réseau de distribution" wide>
+                        <Toggle checked={c.reseauIsole} disabled={locked} onChange={(reseauIsole) => set({ reseauIsole })} label="Réseau isolé en dehors du volume chauffé" />
+                      </Field>
+                      <Field label="Température de distribution">
+                        <Select value={c.tempDistribution ?? '4'} disabled={locked} options={TEMP_DISTRIBUTION} onChange={(tempDistribution) => set({ tempDistribution })} />
+                      </Field>
+                      <Field label="Installation des émetteurs">
+                        <Select value={c.periodeEmetteur ?? '1'} disabled={locked} options={PERIODES_EMETTEUR} onChange={(periodeEmetteur) => set({ periodeEmetteur })} />
+                      </Field>
+                    </>
+                  )}
+                  {COMBUSTION.includes(c.energie) && (
+                    <Field label="Générateur à combustion" wide>
+                      <Toggle checked={!!c.ventouse} disabled={locked} onChange={(ventouse) => set({ ventouse })} label="Ventouse" />
+                      <Toggle checked={!!c.veilleuse} disabled={locked} onChange={(veilleuse) => set({ veilleuse })} label="Veilleuse" />
+                      <Toggle checked={!!c.regulationCombustion} disabled={locked} onChange={(regulationCombustion) => set({ regulationCombustion })} label="Régulation de la combustion (brûleur modulant)" />
                     </Field>
                   )}
                   <Field label="Origine des caractéristiques" wide>

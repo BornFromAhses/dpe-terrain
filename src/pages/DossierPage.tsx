@@ -7,7 +7,7 @@ import { Pastille } from '../ui/etiquette';
 import { Bilan, Detail, dossierRemplacement } from './Bilan';
 import { Rapport } from './Rapport';
 import { Scenarios } from './Scenarios';
-import { Baies, Chauffages, Climatisation, EauChaude, General, Murs, Plafonds, Planchers, Ventilation } from './Sections';
+import { Baies, Chauffages, Climatisation, EauChaude, General, Murs, Plafonds, Planchers, Ponts, Ventilation } from './Sections';
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'general', label: 'Généralités' },
@@ -15,6 +15,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
   { id: 'planchers', label: 'Planchers' },
   { id: 'plafonds', label: 'Plafonds' },
   { id: 'baies', label: 'Baies et portes' },
+  { id: 'ponts', label: 'Ponts thermiques' },
   { id: 'ventilation', label: 'Ventilation' },
   { id: 'chauffage', label: 'Chauffage' },
   { id: 'ecs', label: 'Eau chaude' },
@@ -157,6 +158,7 @@ export function DossierPage({ id, section, focus, nav, enLigne }: { id: string; 
           {section === 'planchers' && <Planchers {...props} />}
           {section === 'plafonds' && <Plafonds {...props} />}
           {section === 'baies' && <Baies {...props} />}
+          {section === 'ponts' && <Ponts {...props} />}
           {section === 'ventilation' && <Ventilation {...props} />}
           {section === 'chauffage' && <Chauffages {...props} />}
           {section === 'ecs' && <EauChaude {...props} />}

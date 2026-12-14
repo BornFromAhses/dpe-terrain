@@ -1,6 +1,8 @@
 // Exécute le moteur Open3CL sur un Dossier et extrait les résultats utiles à l'interface.
 // @ts-expect-error module JS sans types
 import { calcul_3cl, get_conso_coeff_1_7_2027 } from '@open3cl/engine';
+import tvs from '@open3cl/engine/tv.js';
+import { ENUMS } from './enums';
 import type { Dossier } from '../model';
 import { buildDpe } from './builder';
 import { pretPourCalcul } from './pret';
@@ -38,6 +40,20 @@ export const pire = (a: string, b: string) => (CLASSES.indexOf(a) > CLASSES.inde
 const r = (x: unknown, d = 0) => +(Number(x) || 0).toFixed(d);
 
 
+type Ligne = Record<string, string>;
+const TV = tvs as unknown as Record<string, Ligne[]>;
+
+/** Le moteur (chemin calcul_3cl) attend bver et le coefficient de transparence de la véranda déjà calculés (3CL §6.3). */
+function avecEts(dpe: ReturnType<typeof buildDpe>, d: Dossier) {
+  const ets = (dpe.logement.enveloppe.ets_collection as { ets?: { donnee_entree: Ligne; donnee_intermediaire?: unknown } }).ets;
+  if (!ets) return dpe;
+  const zone = (ENUMS.zone_climatique[d.general.zone] ?? '').toUpperCase();
+  const bver = TV.coef_reduction_deperdition.find((r) => r.zone_climatique && zone.startsWith(r.zone_climatique) && r.enum_cfg_isolation_lnc_id === ets.donnee_entree.enum_cfg_isolation_lnc_id)?.b;
+  const t = TV.coef_transparence_ets.find((r) => r.tv_coef_transparence_ets_id === String(ets.donnee_entree.tv_coef_transparence_ets_id))?.coef_transparence_ets;
+  ets.donnee_intermediaire = { bver: Number(bver), coef_transparence_ets: Number(t) };
+  return dpe;
+}
+
 export function calculer(d: Dossier): Resultat | Erreur {
   const manque = pretPourCalcul(d);
   if (manque) return { ok: false, message: manque };
@@ -47,7 +63,7 @@ export function calculer(d: Dossier): Resultat | Erreur {
   const warn = console.warn;
   console.error = console.warn = () => {}; // le moteur est bavard
   try {
-    out = calcul_3cl(structuredClone(buildDpe(d)), { sanitize: true });
+    out = calcul_3cl(avecEts(structuredClone(buildDpe(d)), d), { sanitize: true });
   } catch (e) {
     return { ok: false, message: `Calcul impossible : ${(e as Error).message}` };
   } finally {

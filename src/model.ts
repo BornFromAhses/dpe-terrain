@@ -80,6 +80,13 @@ export interface Baie extends Element {
   fermeture: string; // enum type_fermeture
   uw?: number; // justifié
   sourceUw: Source;
+  inclinaison?: string; // enum inclinaison_vitrage (défaut : 3, vertical)
+  /** Masque proche (3CL §6.2.2) : avancée en m pour balcon, loggia ou auvent */
+  masqueProche?: { type: 'balcon' | 'auvent' | 'lateral' | 'lateral_sud'; avancee?: number };
+  masqueLointain?: number; // masque lointain homogène : hauteur angulaire α en degrés
+  masquesNonHomogenes?: { secteur: number; hauteur: number }[]; // secteur : index dans SECTEURS_MASQUE selon l'orientation
+  largeurDormant?: number; // cm, pour le pont thermique menuiserie / mur
+  retourIsolation?: boolean; // retour d'isolant en tableau
 }
 
 export interface Porte extends Element {
@@ -89,11 +96,32 @@ export interface Porte extends Element {
   pose: string;
   adjacence: string;
   u?: number;
+  largeurDormant?: number; // cm
+  retourIsolation?: boolean;
+}
+
+/** Pont thermique relevé (3CL §3.4). Sans liste saisie, l'app les génère à partir des parois. */
+export interface PontThermique extends Element {
+  liaison: string; // enum type_liaison
+  murId: string;
+  autreId?: string; // plancher, baie ou porte selon la liaison
+  longueur: number; // m
+  k?: number; // W/(m.K), si justifié
+}
+
+/** Espace tampon solarisé (véranda, loggia fermée), 3CL §3.1 et §6.3 */
+export interface Veranda {
+  cfg: string; // enum cfg_isolation_lnc (6 à 11)
+  menuiserie: string;
+  vitrage: string;
+  vir: boolean;
+  baies: { id: string; orientation: string; inclinaison: string; surface: number; nombre: number }[];
 }
 
 export interface Ventilation {
   type: string; // enum type_ventilation
   plusieursFacades: boolean;
+  q4pa?: number; // perméabilité mesurée (m³/h.m²), test d'étanchéité
   source: Source;
   photos: string[];
 }
@@ -107,6 +135,11 @@ export interface Chauffage extends Element {
   regulationPiece: boolean;
   intermittence: string; // enum equipement_intermittence
   puissance?: number; // kW (plaque)
+  tempDistribution?: string; // enum temp_distribution_ch (2 basse, 3 moyenne, 4 haute)
+  periodeEmetteur?: string; // enum periode_installation_emetteur
+  ventouse?: boolean;
+  veilleuse?: boolean;
+  regulationCombustion?: boolean; // brûleur modulant / régulation de la combustion
   appoint?: string; // enum type_generateur_ch d'un insert ou poêle bois en appoint (cfg 3)
   source: Source;
 }
@@ -195,6 +228,8 @@ export interface Dossier {
   planchersHauts: PlancherHaut[];
   baies: Baie[];
   portes: Porte[];
+  ponts?: PontThermique[]; // absent : ponts thermiques générés automatiquement
+  veranda?: Veranda;
   ventilation: Ventilation;
   chauffages: Chauffage[];
   ecs: Ecs[];

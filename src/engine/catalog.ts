@@ -177,6 +177,20 @@ export const VITRAGES = opts('type_vitrage');
 export const GAZ = opts('type_gaz_lame');
 export const POSES = opts('type_pose', ['2', '1', '3']);
 export const FERMETURES = opts('type_fermeture');
+export const INCLINAISONS: Option[] = [
+  { value: '3', label: 'Verticale (plus de 75°)' },
+  { value: '2', label: 'Inclinée (25° à 75°)' },
+  { value: '1', label: 'Peu inclinée (moins de 25°)' },
+  { value: '4', label: 'Horizontale' }
+];
+export const MASQUES_PROCHES: Option[] = [
+  { value: '', label: 'Aucun masque proche' },
+  { value: 'balcon', label: 'Baie en fond de balcon ou fond et flanc de loggia' },
+  { value: 'auvent', label: 'Baie sous un balcon ou un auvent' },
+  { value: 'lateral', label: 'Paroi latérale, retour sans obstacle au sud' },
+  { value: 'lateral_sud', label: 'Paroi latérale, retour faisant obstacle au sud' }
+];
+export const LIAISONS = opts('type_liaison', ['1', '3', '5', '4', '2']);
 export const TYPES_PORTE = opts('type_porte');
 export const VENTILATIONS = opts('type_ventilation');
 export const INTERMITTENCES = opts('equipement_intermittence', ['1', '2', '3', '4', '5', '8']);

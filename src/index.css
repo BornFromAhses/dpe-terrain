@@ -1546,3 +1546,24 @@ details summary {
   gap: 0.8rem;
   padding-bottom: 1.3rem;
 }
+
+/* ---------- sous-parties d'une fiche ---------- */
+.sous-titre {
+  font-size: 1rem;
+  margin: 1.2rem 0 0.4rem;
+  color: var(--encre-2);
+}
+.ligne-masque {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: flex-end;
+}
+.ligne-masque .field {
+  flex: 1 1 10rem;
+}
+.grid > .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}

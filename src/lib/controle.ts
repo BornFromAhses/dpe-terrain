@@ -9,6 +9,7 @@ export type SectionId =
   | 'planchers'
   | 'plafonds'
   | 'baies'
+  | 'ponts'
   | 'ventilation'
   | 'chauffage'
   | 'ecs'

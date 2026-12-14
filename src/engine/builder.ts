@@ -150,6 +150,76 @@ export function pontsThermiques(d: Dossier) {
   return out.map((x) => ({ donnee_entree: x.de }));
 }
 
+// Masques solaires (3CL §6.2.2) : choix de la ligne des tables à partir de la saisie terrain.
+const tranche = (v: number, bornes: number[]) => bornes.filter((b) => v >= b).length;
+const groupeOrientation = (o: string) => (o === '2' ? 0 : o === '1' ? 1 : 2); // nord, sud, est/ouest
+
+export function masqueProcheId(b: Baie): number | undefined {
+  const m = b.masqueProche;
+  if (!m) return 19;
+  const av = tranche(m.avancee ?? 0, [1, 2, 3]);
+  if (m.type === 'balcon') return b.orientation === '5' ? undefined : 1 + 4 * groupeOrientation(b.orientation) + av;
+  if (m.type === 'auvent') return 13 + av;
+  return m.type === 'lateral' ? 17 : 18;
+}
+
+export function masqueLointainId(b: Baie): number | undefined {
+  if (b.masqueLointain === undefined || b.orientation === '5') return undefined;
+  return 1 + 4 * groupeOrientation(b.orientation) + tranche(b.masqueLointain, [15, 30, 60]);
+}
+
+/** Secteurs des masques lointains non homogènes, selon l'orientation de la baie */
+export const SECTEURS_MASQUE = (orientation: string) =>
+  orientation === '3' || orientation === '4'
+    ? ['Secteur latéral vers le sud', 'Secteur central vers le sud', 'Deux autres secteurs']
+    : ['Deux secteurs latéraux', 'Deux secteurs centraux'];
+
+export function masqueNonHomogeneId(orientation: string, secteur: number, hauteur: number) {
+  const base = orientation === '3' || orientation === '4' ? 9 + 4 * secteur : 1 + 4 * secteur;
+  return base + tranche(hauteur, [15, 30, 60]);
+}
+
+/** Ligne de la table coef_transparence_ets (3CL §6.3) */
+export function transparenceEts(v: { menuiserie: string; vitrage: string; vir: boolean }) {
+  if (v.menuiserie === '2') return 1;
+  const col = ['3', '4'].includes(v.menuiserie) ? 0 : v.menuiserie === '5' ? 1 : v.menuiserie === '6' ? 2 : 3;
+  const vit = v.vitrage === '1' ? 0 : v.vitrage === '3' ? 2 : 1;
+  return 2 + col * 5 + (vit === 0 ? 0 : vit === 1 ? (v.vir ? 2 : 1) : v.vir ? 4 : 3);
+}
+
+/** Ponts thermiques relevés par le diagnostiqueur (remplacent la génération automatique). */
+export function pontsSaisis(d: Dossier) {
+  const ref = (id: string | undefined) => {
+    if (!id) return undefined;
+    const tables: [{ id: string }[], string][] = [
+      [d.murs, 'M'],
+      [d.planchersBas, 'PB'],
+      [d.planchersHauts, 'PH'],
+      [d.baies, 'B'],
+      [d.portes, 'P']
+    ];
+    for (const [l, pre] of tables) {
+      const i = l.findIndex((x) => x.id === id);
+      if (i >= 0) return `${pre}${i}`;
+    }
+  };
+  return (d.ponts ?? [])
+    .filter((p) => ref(p.murId) && p.longueur > 0)
+    .map((p, i) => ({
+      donnee_entree: {
+        description: p.libelle,
+        reference: `PT${i}`,
+        reference_1: ref(p.murId),
+        ...(ref(p.autreId) ? { reference_2: ref(p.autreId) } : {}),
+        l: n(p.longueur),
+        enum_methode_saisie_pont_thermique_id: p.k ? '2' : '1',
+        ...(p.k ? { k_saisi: p.k } : {}),
+        enum_type_liaison_id: p.liaison,
+        pourcentage_valeur_pont_thermique: 1
+      }
+    }));
+}
+
 const CARAC: Record<Source, string> = { defaut: '1', mesure: '1', justificatif: '2' };
 
 export function buildDpe(d: Dossier) {
@@ -222,7 +292,7 @@ export function buildDpe(d: Dossier) {
         surface_totale_baie: n(b.surface * b.nombre),
         nb_baie: b.nombre,
         enum_type_vitrage_id: b.vitrage,
-        enum_inclinaison_vitrage_id: horizontal ? '1' : '3',
+        enum_inclinaison_vitrage_id: b.inclinaison ?? (horizontal ? '4' : '3'),
         ...(['2', '3', '4'].includes(b.vitrage)
           ? { enum_type_gaz_lame_id: b.gaz, epaisseur_lame: b.epaisseurLame, vitrage_vir: b.vir ? 1 : 0 }
           : {}),
@@ -232,10 +302,21 @@ export function buildDpe(d: Dossier) {
         enum_type_baie_id: b.typeBaie,
         double_fenetre: 0,
         enum_type_fermeture_id: b.fermeture,
-        presence_retour_isolation: 0,
-        largeur_dormant: 5,
+        presence_retour_isolation: b.retourIsolation ? 1 : 0,
+        largeur_dormant: b.largeurDormant ?? 5,
         enum_type_pose_id: b.pose,
         enum_orientation_id: b.orientation,
+        ...(masqueProcheId(b) ? { tv_coef_masque_proche_id: masqueProcheId(b) } : {}),
+        ...(masqueLointainId(b) ? { tv_coef_masque_lointain_homogene_id: masqueLointainId(b) } : {}),
+        ...(b.masquesNonHomogenes?.length
+          ? {
+              masque_lointain_non_homogene_collection: {
+                masque_lointain_non_homogene: b.masquesNonHomogenes.map((m) => ({
+                  tv_coef_masque_lointain_non_homogene_id: masqueNonHomogeneId(b.orientation, m.secteur, m.hauteur)
+                }))
+              }
+            }
+          : {}),
         ...lncFields(adj, mur?.lnc, b.surface * b.nombre)
       }
     };
@@ -255,6 +336,8 @@ export function buildDpe(d: Dossier) {
         ...(p.u ? { uporte_saisi: p.u } : {}),
         enum_type_porte_id: p.type,
         enum_type_pose_id: p.pose,
+        presence_retour_isolation: p.retourIsolation ? 1 : 0,
+        largeur_dormant: p.largeurDormant ?? 5,
         ...lncFields(adj, mur?.lnc, p.surface)
       }
     };
@@ -289,8 +372,8 @@ export function buildDpe(d: Dossier) {
               enum_equipement_intermittence_id: c.intermittence,
               enum_type_chauffage_id: central ? '2' : '1',
               enum_type_regulation_id: c.regulationPiece ? '2' : '1',
-              enum_temp_distribution_ch_id: central ? '4' : '1',
-              enum_periode_installation_emetteur_id: '1',
+              enum_temp_distribution_ch_id: central ? (c.tempDistribution ?? '4') : '1',
+              enum_periode_installation_emetteur_id: c.periodeEmetteur ?? '1',
               enum_lien_generateur_emetteur_id: '1'
             }
           }
@@ -307,6 +390,9 @@ export function buildDpe(d: Dossier) {
               enum_usage_generateur_id: mixte ? '3' : '1',
               enum_type_energie_id: c.energie,
               position_volume_chauffe: 1,
+              ...(c.ventouse !== undefined ? { presence_ventouse: c.ventouse ? 1 : 0 } : {}),
+              ...(c.veilleuse !== undefined ? { presence_veilleuse: c.veilleuse ? 1 : 0 } : {}),
+              ...(c.regulationCombustion !== undefined ? { presence_regulation_combustion: c.regulationCombustion ? 1 : 0 } : {}),
               enum_methode_saisie_carac_sys_id: c.puissance ? '2' : CARAC[c.source],
               enum_lien_generateur_emetteur_id: '1'
             },
@@ -386,7 +472,7 @@ export function buildDpe(d: Dossier) {
   }));
 
   const inertieLourde = g.inertie === '1' || g.inertie === '2';
-  const pt = pontsThermiques(d);
+  const pt = d.ponts ? pontsSaisis(d) : pontsThermiques(d);
 
   return {
     numero_dpe: d.numeroAdeme || '',
@@ -438,7 +524,29 @@ export function buildDpe(d: Dossier) {
         plancher_haut_collection: { plancher_haut: phs },
         baie_vitree_collection: { baie_vitree: baies },
         porte_collection: { porte: portes },
-        ets_collection: '',
+        ets_collection: d.veranda
+          ? {
+              ets: {
+                donnee_entree: {
+                  description: 'Véranda',
+                  reference: 'ETS0',
+                  enum_cfg_isolation_lnc_id: d.veranda.cfg,
+                  tv_coef_transparence_ets_id: transparenceEts(d.veranda)
+                },
+                baie_ets_collection: {
+                  baie_ets: d.veranda.baies.map((b, i) => ({
+                    donnee_entree: {
+                      reference: `ETS0-B${i}`,
+                      enum_orientation_id: b.orientation,
+                      enum_inclinaison_vitrage_id: b.inclinaison,
+                      surface_totale_baie: n(b.surface * b.nombre),
+                      nb_baie: b.nombre
+                    }
+                  }))
+                }
+              }
+            }
+          : '',
         pont_thermique_collection: { pont_thermique: pt }
       },
       ventilation_collection: {
@@ -449,7 +557,8 @@ export function buildDpe(d: Dossier) {
               reference: 'V0',
               surface_ventile: n(sref),
               plusieurs_facade_exposee: d.ventilation.plusieursFacades ? 1 : 0,
-              enum_methode_saisie_q4pa_conv_id: '1',
+              enum_methode_saisie_q4pa_conv_id: d.ventilation.q4pa ? '2' : '1',
+              ...(d.ventilation.q4pa ? { q4pa_conv_saisi: d.ventilation.q4pa } : {}),
               enum_type_ventilation_id: d.ventilation.type,
               ventilation_post_2012: ['6', '9', '12', '15', '20', '22', '24', '28', '31', '33', '36', '38'].includes(
                 d.ventilation.type

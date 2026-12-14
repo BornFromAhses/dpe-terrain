@@ -1,4 +1,4 @@
-import type { Dossier } from './model';
+import type { Baie, Dossier } from './model';
 import { uid } from './model';
 
 const iso = (methode: Dossier['murs'][0]['isolation']['methode'], extra = {}) => ({
@@ -138,8 +138,8 @@ export function dossierTest(): Dossier {
 
 /**
  * Maison de démonstration : reprise du DPE 8986 V2 (visite du 30/10/2026, 283 kWh/m²/an E, 36 kg D).
- * Les valeurs saisies sont celles du rapport ; ce que l'app ne sait pas encore saisir (masques solaires,
- * ponts thermiques mesurés, largeurs de dormant…) et les remarques du propriétaire sont dans les notes.
+ * Les valeurs saisies sont celles du rapport, y compris masques et ponts thermiques relevés ;
+ * les remarques du propriétaire sont dans les notes de chaque élément.
  */
 export function dossierDemo(): Dossier {
   const d = nouveauDossier(0);
@@ -197,7 +197,7 @@ export function dossierDemo(): Dossier {
       surface: 130,
       type: '11',
       perimetre: 82,
-      isolation: iso('periode', { periodeIsolation: '2' }),
+      isolation: iso('periode', { periodeIsolation: '2', typeIsolation: '3' }),
       note: `Isolation sous chape flottante, année d’isolation par défaut (1948-1974). Surface déperditive 130 m². ${R}périmètre de la maison (17,80 + 7,40) × 2 = 50,4 m, dont 6 m contre le garage chauffé par la chaudière et 7,5 m protégés par la véranda, soit 36,4 m exposés.`
     }
   ];
@@ -216,7 +216,7 @@ export function dossierDemo(): Dossier {
   ];
 
   const T62 = `${R}menuiseries Tryba T62, dormant de 62 mm (et non 5 cm).`;
-  const baie = (libelle: string, piece: string, mur: number, orientation: string, surface: number, typeBaie: string, fermeture: string, note: string, gaz = '2') => ({
+  const baie = (libelle: string, piece: string, mur: number, orientation: string, surface: number, typeBaie: string, fermeture: string, masques: Partial<Baie>, note: string, gaz = '2'): Baie => ({
     id: uid(),
     libelle,
     piece,
@@ -235,26 +235,55 @@ export function dossierDemo(): Dossier {
     fermeture,
     uw: 1.3,
     sourceUw: 'justificatif' as const,
+    largeurDormant: 5,
+    ...masques,
     note
   });
   d.baies = [
-    baie('Fenêtre 1 Est', '', 8, '3', 1.3, '5', '3', `Masque lointain homogène 60-90°. ${R}cette fenêtre n’existe pas.`),
-    baie('Fenêtre 2 Est', 'WC', 8, '3', 0.33, '4', '1', `Oscillante. Masque lointain homogène 60-90°. ${T62}`),
-    baie('Fenêtre 3 Est', 'SDB', 8, '3', 0.5, '4', '1', `Oscillante. Masque lointain homogène 60-90°. ${T62}`),
-    baie('Fenêtre 4 Sud', '', 1, '1', 0.5, '4', '1', `Masque lointain homogène 60-90°. ${R}cette fenêtre n’existe pas.`),
-    baie('Fenêtre 5 Nord', 'Ch. P', 3, '2', 2, '4', '3', `Masque lointain homogène 30-60°. ${R}lame argon/krypton comme les autres fenêtres (saisie « air » au rapport). ${T62}`, '1'),
-    baie('Fenêtre 6 Nord', 'Ch. D', 3, '2', 2, '4', '3', `Masque lointain homogène 30-60°. ${T62}`),
-    baie('Fenêtre 7 Ouest', 'Ch. P', 5, '5', 2, '4', '3', `Inclinaison saisie ≤ 25° au rapport, donc comptée horizontale. Masque lointain 0-15°. ${T62}`),
-    baie('Fenêtre 8 Ouest', 'Ch. C', 4, '4', 2, '4', '3', `Masque lointain 0-15°. ${T62}`),
-    baie('Fenêtre 9 Ouest', 'Salon', 4, '4', 2, '4', '3', `Baie sous balcon ou auvent (avancée < 2 m), masque lointain 0-15°. ${T62}`),
-    baie('Fenêtre 10 Ouest', 'SAM', 4, '4', 2, '4', '3', `Baie sous balcon ou auvent (avancée < 2 m), masque lointain 0-15°. ${T62}`),
-    baie('Fenêtre 11 Est', 'Cuisine', 8, '3', 2, '4', '3', `Masque lointain 30-60°. ${T62}`),
-    baie('Porte-fenêtre 1 Sud', 'Salon', 1, '1', 3.3, '8', '3', `Baie en fond et flanc de loggia (< 2 m), masque lointain 60-90°. ${R}surface 2,7 m² dont 1,6 m² de vitrage ; entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`),
-    baie('Porte-fenêtre 2 Sud', 'SAM', 1, '1', 3.3, '8', '3', `Baie en fond et flanc de loggia (< 2 m), masque lointain 0-15°. ${R}entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`)
+    baie('Fenêtre 1 Est', '', 8, '3', 1.3, '5', '3', { masqueLointain: 60 }, `${R}cette fenêtre n’existe pas.`),
+    baie('Fenêtre 2 Est', 'WC', 8, '3', 0.33, '4', '1', { masqueLointain: 60 }, `Oscillante. ${T62}`),
+    baie('Fenêtre 3 Est', 'SDB', 8, '3', 0.5, '4', '1', { masqueLointain: 60 }, `Oscillante. ${T62}`),
+    baie('Fenêtre 4 Sud', '', 1, '1', 0.5, '4', '1', { masqueLointain: 60 }, `${R}cette fenêtre n’existe pas.`),
+    baie('Fenêtre 5 Nord', 'Ch. P', 3, '2', 2, '4', '3', { masqueLointain: 30 }, `${R}lame argon/krypton comme les autres fenêtres (saisie « air » au rapport). ${T62}`, '1'),
+    baie('Fenêtre 6 Nord', 'Ch. D', 3, '2', 2, '4', '3', { masqueLointain: 30 }, `${T62}`),
+    baie('Fenêtre 7 Ouest', 'Ch. P', 5, '4', 2, '4', '3', { inclinaison: '1', masqueLointain: 0 }, `Inclinaison saisie ≤ 25° au rapport (sans doute une erreur de saisie pour une fenêtre). ${T62}`),
+    baie('Fenêtre 8 Ouest', 'Ch. C', 4, '4', 2, '4', '3', { masqueLointain: 0 }, `${T62}`),
+    baie('Fenêtre 9 Ouest', 'Salon', 4, '4', 2, '4', '3', { masqueProche: { type: 'auvent', avancee: 1 }, masqueLointain: 0 }, `Auvent : avancée « < 2 m » au rapport, saisie 1 m (tranche 1 à 2 m). ${T62}`),
+    baie('Fenêtre 10 Ouest', 'SAM', 4, '4', 2, '4', '3', { masqueProche: { type: 'auvent', avancee: 1 }, masqueLointain: 0 }, `Auvent : avancée « < 2 m » au rapport, saisie 1 m (tranche 1 à 2 m). ${T62}`),
+    baie('Fenêtre 11 Est', 'Cuisine', 8, '3', 2, '4', '3', { masqueLointain: 30 }, `${T62}`),
+    baie('Porte-fenêtre 1 Sud', 'Salon', 1, '1', 3.3, '8', '3', { masqueProche: { type: 'balcon', avancee: 1 }, masqueLointain: 60 }, `Fond et flanc de loggia : avancée « < 2 m » au rapport, saisie 1 m. ${R}surface 2,7 m² dont 1,6 m² de vitrage ; entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`),
+    baie('Porte-fenêtre 2 Sud', 'SAM', 1, '1', 3.3, '8', '3', { masqueProche: { type: 'balcon', avancee: 1 }, masqueLointain: 0 }, `Fond et flanc de loggia : avancée « < 2 m » au rapport, saisie 1 m. ${R}entièrement couverte par la véranda (vitrage 4/20/4), adjacence à intégrer. ${T62}`)
   ];
   d.portes = [
-    { id: uid(), libelle: 'Porte 1 (entrée)', photos: [], murId: M[4], surface: 2, type: '13', pose: '2', adjacence: '1', note: `Joints d’étanchéité. ${R}porte Bel’M Haute Isolation, U = 0,907 (document fourni), 90 cm de large.` },
-    { id: uid(), libelle: 'Porte 2 (SAS)', photos: [], murId: M[7], surface: 2, type: '2', pose: '2', adjacence: '4', note: `Joints d’étanchéité. ${R}sans contact avec l’extérieur, à considérer comme une porte intérieure ; 80 cm de large.` }
+    { id: uid(), libelle: 'Porte 1 (entrée)', photos: [], murId: M[4], surface: 2, type: '13', pose: '2', adjacence: '1', largeurDormant: 5, note: `Joints d’étanchéité. ${R}porte Bel’M Haute Isolation, U = 0,907 (document fourni), 90 cm de large.` },
+    { id: uid(), libelle: 'Porte 2 (SAS)', photos: [], murId: M[7], surface: 2, type: '2', pose: '2', adjacence: '4', largeurDormant: 5, note: `Joints d’étanchéité. ${R}sans contact avec l’extérieur, à considérer comme une porte intérieure ; 80 cm de large.` }
+  ];
+  // Ponts thermiques relevés au rapport (longueurs en m)
+  const B = (i: number) => d.baies[i - 1].id;
+  const pt = (libelle: string, liaison: string, mur: number, autreId: string, longueur: number, note?: string) => ({ id: uid(), libelle, photos: [], liaison, murId: M[mur], autreId, longueur, note });
+  const PB = d.planchersBas[0].id;
+  const nexistePas = `${R}la fenêtre n’existe pas, ce pont thermique non plus.`;
+  d.ponts = [
+    pt('PT 1 Mur 8 / Fenêtre 1', '5', 8, B(1), 5, nexistePas),
+    pt('PT 2 Mur 8 / Fenêtre 2', '5', 8, B(2), 3, `${R}périmètre 1,6 m (1,80 au plus).`),
+    pt('PT 3 Mur 8 / Fenêtre 3', '5', 8, B(3), 3, `${R}périmètre 2 m (2,20 au plus).`),
+    pt('PT 4 Mur 1 / Fenêtre 4', '5', 1, B(4), 3, nexistePas),
+    pt('PT 5 Mur 4 / Fenêtre 8', '5', 4, B(8), 5),
+    pt('PT 6 Mur 4 / Fenêtre 9', '5', 4, B(9), 5),
+    pt('PT 7 Mur 4 / Fenêtre 10', '5', 4, B(10), 5),
+    pt('PT 8 Mur 8 / Fenêtre 11', '5', 8, B(11), 5),
+    pt('PT 9 Mur 1 / Porte-fenêtre 1', '5', 1, B(12), 6),
+    pt('PT 10 Mur 1 / Porte-fenêtre 2', '5', 1, B(13), 6),
+    pt('PT 11 Mur 4 / Porte 1', '5', 4, d.portes[0].id, 5, `${R}porte de 90 cm de large.`),
+    pt('PT 12 Mur 7 / Porte 2', '5', 7, d.portes[1].id, 5, `${R}porte de 80 cm de large, donnant sur le SAS sans contact extérieur.`),
+    pt('PT 13 Mur 1 / Plancher', '1', 1, PB, 6.6, `${R}mur sans contact extérieur (véranda).`),
+    pt('PT 14 Mur 2 / Plancher', '1', 2, PB, 0.8, `${R}n’existe pas (un seul mur au sud).`),
+    pt('PT 15 Mur 3 / Plancher', '1', 3, PB, 7.4),
+    pt('PT 16 Mur 4 / Plancher', '1', 4, PB, 15.1),
+    pt('PT 17 Mur 5 / Plancher', '1', 5, PB, 4.3),
+    pt('PT 18 Mur 6 / Plancher', '1', 6, PB, 4.6),
+    pt('PT 19 Mur 7 / Plancher', '1', 7, PB, 3.9),
+    pt('PT 20 Mur 8 / Plancher', '1', 8, PB, 10.8, `${R}les liaisons plancher totalisent 53,5 m pour un périmètre de 50,4 m, dont 6 m contre le garage chauffé et 7,5 m contre la véranda.`)
   ];
   d.ventilation = { type: '5', plusieursFacades: true, source: 'mesure', photos: [] };
   d.chauffages = [
@@ -270,6 +299,7 @@ export function dossierDemo(): Dossier {
       reseauIsole: false,
       regulationPiece: true,
       intermittence: '1',
+      tempDistribution: '4',
       source: 'mesure',
       note: `Chaudière électrique 1995 (estimée), insert bûches « avant 1990 » (1972 au rapport). Radiateurs bitube avec robinets thermostatiques, distribution > 65 °C. Surface chauffée 63,75 m². ${R}insert installé en mai 1999 (facture fournie).`
     },
@@ -284,6 +314,10 @@ export function dossierDemo(): Dossier {
       reseauIsole: false,
       regulationPiece: true,
       intermittence: '2',
+      tempDistribution: '4',
+      ventouse: false,
+      veilleuse: false,
+      regulationCombustion: false,
       source: 'mesure',
       note: `Chaudière fioul standard 1995 (estimée), sans ventouse ni veilleuse, programmateur sans réduit. Surface chauffée 63 m². ${R}régulation différentielle avec sonde extérieure, eau régulée sous 60 °C ; émetteurs de la même année que le générateur.`
     }
