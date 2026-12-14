@@ -341,3 +341,49 @@ export function dossierDemo(): Dossier {
   ];
   return d;
 }
+
+/**
+ * La même maison avec les corrections du propriétaire appliquées (relevés et factures),
+ * pour comparer l'étiquette de la méthode appliquée à la maison réelle à celle du rapport.
+ */
+export function dossierDemoCorrige(): Dossier {
+  const d = dossierDemo();
+  d.reference = 'DÉMO · 8986 corrigé';
+  d.general.hsp = 2.5;
+  const C = 'Corrigé selon le propriétaire : ';
+  const mur = (n: string) => d.murs.find((m) => m.libelle === n)!;
+  const baie = (n: string) => d.baies.find((b) => b.libelle === n)!;
+  const sans = (ids: string[]) => ids.filter(Boolean);
+
+  // Un seul mur au sud, entièrement derrière la véranda ; le SAS (mur 7) est un espace clos chauffé.
+  const mur2 = mur('Mur 2 Sud').id;
+  const f1 = baie('Fenêtre 1 Est').id;
+  const f4 = baie('Fenêtre 4 Sud').id;
+  const porte2 = d.portes[1].id;
+  d.murs = d.murs.filter((m) => m.id !== mur2);
+  mur('Mur 4 Ouest').surface = 24.5;
+  mur('Mur 5 Ouest').surface = 18.3;
+  Object.assign(mur('Mur 7 Est'), { adjacence: '22', lnc: undefined, note: `${C}espace clos sans contact avec l’extérieur (SAS), donc non déperditif.` });
+  d.baies = d.baies.filter((b) => b.id !== f1 && b.id !== f4);
+  d.portes = d.portes.filter((p) => p.id !== porte2);
+  d.ponts = d.ponts!.filter((p) => !sans([mur2, f1, f4, porte2]).includes(p.autreId ?? '') && p.murId !== mur2 && p.murId !== mur('Mur 7 Est').id);
+  d.ponts.find((p) => p.libelle.startsWith('PT 2 '))!.longueur = 1.6;
+  d.ponts.find((p) => p.libelle.startsWith('PT 3 '))!.longueur = 2;
+
+  // Menuiseries Tryba T62 (dormant 62 mm), lame argon partout, portes-fenêtres de 2,7 m².
+  d.baies.forEach((b) => (b.largeurDormant = 6.2));
+  baie('Fenêtre 5 Nord').gaz = '2';
+  baie('Porte-fenêtre 1 Sud').surface = 2.7;
+  baie('Porte-fenêtre 2 Sud').surface = 2.7;
+  Object.assign(d.portes[0], { u: 0.907, largeurDormant: 6.2 });
+
+  d.planchersBas[0].perimetre = 50.4;
+  d.planchersBas[0].note = `${C}périmètre (17,80 + 7,40) × 2 = 50,4 m. Le propriétaire estime 36,4 m exposés (6 m contre le garage, 7,5 m contre la véranda).`;
+
+  // Systèmes : VMC remplacée en 2025-2026, insert de 1999, émetteurs de l'époque des chaudières, eau régulée sous 60 °C.
+  d.ventilation.type = '6';
+  const [ch1, ch2] = d.chauffages;
+  Object.assign(ch1, { appoint: '27', periodeEmetteur: '2' });
+  Object.assign(ch2, { emetteur: '39', tempDistribution: '3', periodeEmetteur: '2' });
+  return d;
+}

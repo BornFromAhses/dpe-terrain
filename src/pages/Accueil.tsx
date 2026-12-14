@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { db } from '../db';
 import { importerArchive } from '../lib/backup';
-import { dossierDemo, nouveauDossier } from '../sample';
+import { dossierDemo, dossierDemoCorrige, nouveauDossier } from '../sample';
 
 const STATUTS: Record<string, string> = {
   BROUILLON: 'Brouillon',
@@ -18,11 +18,14 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
   const [msg, setMsg] = useState('');
   const fichier = useRef<HTMLInputElement>(null);
 
-  const creer = async (demo = false) => {
-    const n = (await db.dossiers.count()) + 1;
-    const d = demo ? dossierDemo() : nouveauDossier(n);
+  const creer = async () => {
+    const d = nouveauDossier((await db.dossiers.count()) + 1);
     await db.dossiers.put(d);
     nav(`#/d/${d.id}/general`);
+  };
+  // Deux versions de la même maison : saisie du rapport, et saisie corrigée par le propriétaire.
+  const demos = async () => {
+    await db.dossiers.bulkPut([dossierDemoCorrige(), dossierDemo()]);
   };
   const importer = async (f: File | undefined) => {
     if (!f) return;
@@ -55,8 +58,8 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
         <div className="bienvenue">
           <h2>Aucun dossier sur cet appareil</h2>
           <p>Créez votre premier DPE, ou ouvrez la maison de démonstration pour découvrir l’app : tout fonctionne aussi sans réseau.</p>
-          <button className="btn" onClick={() => creer(true)}>
-            Ouvrir la maison de démonstration
+          <button className="btn" onClick={demos}>
+            Ajouter la maison de démonstration
           </button>
         </div>
       )}
@@ -100,7 +103,7 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
           Restaurer une sauvegarde
         </button>
         {(dossiers?.length ?? 0) > 0 && (
-          <button className="btn ghost" onClick={() => creer(true)}>
+          <button className="btn ghost" onClick={demos}>
             Maison de démonstration
           </button>
         )}

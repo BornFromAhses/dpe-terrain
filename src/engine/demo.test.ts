@@ -11,3 +11,11 @@ test('maison de démonstration : mêmes classes que le rapport', () => {
   expect(r.classeGes).toBe('D');
   expect(r.ef.ecs).toBeCloseTo(2158, -1);
 });
+
+test('maison corrigée par le propriétaire : calculable et meilleure que la saisie du rapport', async () => {
+  const { dossierDemoCorrige } = await import('../sample');
+  const r = calculer(dossierDemoCorrige());
+  const base = calculer(dossierDemo());
+  if (!r.ok || !base.ok) throw new Error('calcul impossible');
+  expect(r.ep).toBeLessThan(base.ep);
+});
