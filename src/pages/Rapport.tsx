@@ -8,6 +8,7 @@ import { db } from '../db';
 import { surfaceNetteMur } from '../engine/builder';
 import type { Resultat } from '../engine/calcul';
 import { label } from '../engine/catalog';
+import { DetailCalculs } from './DetailCalculs';
 import { coutScenario, TRAVAUX } from '../engine/scenarios';
 import type { Dossier, Isolation, Source } from '../model';
 import type { Calcul } from '../store';
@@ -373,6 +374,7 @@ export function Rapport({ d, r, calcul, onClose }: { d: Dossier; r: Resultat; ca
 
       {/* ------------------------------------------------------------ annexe */}
       <FicheTechnique d={d} r={r} p={p} pied={pied} />
+      <DetailCalculs d={d} r={r} />
     </div>
   );
 }
