@@ -29,7 +29,6 @@ import {
   VENTILATIONS,
   VITRAGES,
   ZONES,
-  classeAltitude,
   departement,
   emetteurs,
   energieEcs,
@@ -39,19 +38,18 @@ import {
   label,
   modelesCh,
   modelesEcs,
-  periodePourAnnee,
-  zonePourDepartement,
   type Option
 } from '../engine/catalog';
 import { SECTEURS_MASQUE, isLnc, pontsThermiques, surfaceNetteMur, surfaceOuvertures } from '../engine/builder';
 import { estParDefaut } from '../lib/controle';
-import { altitude, chercherAdresse, type AdresseBan } from '../lib/geo';
+import { chercherAdresse, type AdresseBan } from '../lib/geo';
 import type { Baie, Chauffage, Clim, Dossier, Ecs, Lnc, Mur, PlancherBas, PlancherHaut, PontThermique, Porte, Veranda as VerandaT } from '../model';
 import { uid } from '../model';
 import { Choix, Field, Num, Select, SOURCES, Text, Toggle } from '../ui/fields';
 import { Liste } from '../ui/liste';
 import { Photos } from '../ui/photos';
 import { IsolationEditor } from './Isolation';
+import { nomsPieces } from './ddt/commun';
 
 export interface SectionProps {
   d: Dossier;
@@ -67,66 +65,22 @@ const court = (s: string, n = 42) => (s.length > n ? s.slice(0, n - 1) + '…' :
 
 /* ------------------------------------------------------------------ Généralités */
 
-export function General({ d, update, locked, enLigne }: SectionProps) {
+export function General({ d, update, locked }: SectionProps) {
   const g = d.general;
   const setG = (p: Partial<Dossier['general']>) => update((x) => Object.assign(x.general, p), Object.keys(p)[0], Object.values(p)[0]);
-  const setC = (p: Partial<Dossier['commanditaire']>) => update((x) => Object.assign(x.commanditaire, p), 'commanditaire', Object.values(p)[0]);
-  const choisirAdresse = async (a: AdresseBan) => {
-    const zone = zonePourDepartement(departement(a.codePostal, a.codeInsee));
-    update((x) => {
-      x.adresse = { ...x.adresse, ...a };
-      if (zone) x.general.zone = zone;
-    }, 'adresse', a.label);
-    const z = await altitude(a.lat, a.lon).catch(() => null);
-    if (z !== null) update((x) => (x.general.altitude = classeAltitude(z)), 'altitude', z);
-  };
   return (
     <>
       <section className="bloc">
-        <h2>Le bien</h2>
-        <Field label="Adresse" wide hint={enLigne ? 'Commencez à taper, choisissez dans la liste : zone climatique et altitude sont déduites.' : 'Hors ligne : saisissez le code postal, la zone climatique est déduite du département.'}>
-          <AdresseInput d={d} disabled={locked} enLigne={enLigne} onPick={choisirAdresse} onText={(label) => update((x) => (x.adresse.label = label), 'adresse', label)} />
-        </Field>
+        <h2>Caractéristiques pour le DPE</h2>
+        <p className="intro">
+          {d.adresse.label || 'Adresse à saisir'} · {g.typeBien === 'maison' ? 'Maison' : 'Appartement'}
+          {g.annee ? ` de ${g.annee}` : ''}. Adresse, client et type de bien se modifient dans <a href={`#/d/${d.id}/mission`}>Client et bien</a>, communs à tous les diagnostics.
+        </p>
         <div className="grid">
-          <Field label="Code postal">
-            <Text
-              value={d.adresse.codePostal}
-              disabled={locked}
-              onChange={(cp) =>
-                update((x) => {
-                  x.adresse.codePostal = cp;
-                  const z = cp.length === 5 ? zonePourDepartement(departement(cp, x.adresse.codeInsee)) : '';
-                  if (z) x.general.zone = z;
-                }, 'code postal', cp)
-              }
-            />
-          </Field>
-          <Field label="Commune">
-            <Text value={d.adresse.commune} disabled={locked} onChange={(commune) => update((x) => (x.adresse.commune = commune), 'commune', commune)} />
-          </Field>
-          <Field label="Complément (bâtiment, étage, lot)" wide>
-            <Text value={d.adresse.complement} disabled={locked} onChange={(complement) => update((x) => (x.adresse.complement = complement), 'complément adresse', complement)} />
-          </Field>
-        </div>
-        <Field label="Type de bien" wide>
-          <Choix
-            value={g.typeBien}
-            disabled={locked}
-            onChange={(typeBien) => setG({ typeBien })}
-            options={[
-              { value: 'maison', label: 'Maison individuelle' },
-              { value: 'appartement', label: 'Appartement' }
-            ]}
-          />
-        </Field>
-        <div className="grid">
-          <Field label="Année de construction" hint={g.periode ? `Période : ${label('periode_construction', g.periode)}` : undefined}>
-            <Num value={g.annee} disabled={locked} onChange={(annee) => setG(annee && annee > 1000 ? { annee, periode: periodePourAnnee(annee) } : { annee })} />
-          </Field>
           <Field label="Période de construction">
             <Select value={g.periode} disabled={locked} options={PERIODES} onChange={(periode) => setG({ periode })} />
           </Field>
-          <Field label="Surface de référence (Sref)" hint={g.sref && g.sref <= 40 ? 'Petite surface : seuils d’étiquette adaptés appliqués' : undefined}>
+          <Field label="Surface de référence (Sref)" hint={g.sref && g.sref <= 40 ? 'Petite surface : seuils d’étiquette adaptés appliqués' : d.ddt.pieces.length ? <a href={`#/d/${d.id}/mesurage`}>Reprendre la surface du mesurage</a> : undefined}>
             <Num value={g.sref} disabled={locked} unit="m²" calc onChange={(sref) => setG({ sref: sref ?? 0 })} />
           </Field>
           <Field label="Hauteur sous plafond moyenne">
@@ -163,38 +117,10 @@ export function General({ d, update, locked, enLigne }: SectionProps) {
         <Toggle checked={g.materiauxAnciens} disabled={locked} onChange={(materiauxAnciens) => setG({ materiauxAnciens })} label="Bâtiment en matériaux anciens (pierre, terre, pan de bois)" />
       </section>
       <section className="bloc">
-        <h2>Mission</h2>
+        <h2>Dates du DPE</h2>
         <div className="grid">
-          <Field label="Date de visite" hint={d.dateVisite >= '2027-01-01' ? 'Électricité : coefficient 1,7' : 'Électricité : coefficient 1,9'}>
-            <Text type="date" value={d.dateVisite} disabled={locked} onChange={(dateVisite) => update((x) => (x.dateVisite = dateVisite), 'date de visite', dateVisite)} />
-          </Field>
           <Field label="Date d’établissement">
             <Text type="date" value={d.dateEtablissement} disabled={locked} onChange={(v) => update((x) => (x.dateEtablissement = v), 'date d’établissement', v)} />
-          </Field>
-          <Field label="Commanditaire">
-            <Select
-              value={d.commanditaire.qualite}
-              disabled={locked}
-              onChange={(qualite) => setC({ qualite })}
-              options={[
-                { value: 'PROPRIETAIRE', label: 'Propriétaire' },
-                { value: 'MANDATAIRE', label: 'Mandataire (agence, notaire)' },
-                { value: 'SYNDIC', label: 'Syndic' },
-                { value: 'LOCATAIRE', label: 'Locataire' }
-              ]}
-            />
-          </Field>
-          <Field label="Nom ou raison sociale">
-            <Text value={d.commanditaire.nom} disabled={locked} onChange={(nom) => setC({ nom })} />
-          </Field>
-          <Field label="Téléphone">
-            <Text type="tel" value={d.commanditaire.telephone} disabled={locked} onChange={(telephone) => setC({ telephone })} />
-          </Field>
-          <Field label="E-mail">
-            <Text type="email" value={d.commanditaire.email} disabled={locked} onChange={(email) => setC({ email })} />
-          </Field>
-          <Field label="Adresse de facturation" wide>
-            <Text value={d.commanditaire.adresseFacturation} disabled={locked} onChange={(adresseFacturation) => setC({ adresseFacturation })} />
           </Field>
         </div>
       </section>
@@ -202,7 +128,7 @@ export function General({ d, update, locked, enLigne }: SectionProps) {
   );
 }
 
-function AdresseInput({ d, disabled, enLigne, onPick, onText }: { d: Dossier; disabled: boolean; enLigne: boolean; onPick: (a: AdresseBan) => void; onText: (s: string) => void }) {
+export function AdresseInput({ d, disabled, enLigne, onPick, onText }: { d: Dossier; disabled: boolean; enLigne: boolean; onPick: (a: AdresseBan) => void; onText: (s: string) => void }) {
   const [q, setQ] = useState(d.adresse.label);
   const [res, setRes] = useState<AdresseBan[]>([]);
   const ctrl = useRef<AbortController | null>(null);
@@ -397,6 +323,7 @@ export function Ponts({ d, update, locked, focusId }: SectionProps) {
       <h2>Ponts thermiques</h2>
       <p className="intro">Une ligne par liaison. Le coefficient k vient des tables de la méthode selon l’isolation des parois, la pose et le dormant des menuiseries.</p>
       <Liste<PontThermique>
+        pieces={nomsPieces(d)}
         items={d.ponts}
         focusId={focusId}
         disabled={locked}
@@ -452,6 +379,7 @@ function MursListe({ d, update, locked, focusId }: SectionProps) {
       <h2>Murs</h2>
       <p className="intro">Un mur par façade et par composition. Les fenêtres et portes rattachées sont déduites automatiquement de la surface.</p>
       <Liste<Mur>
+        pieces={nomsPieces(d)}
         items={d.murs}
         focusId={focusId}
         disabled={locked}
@@ -518,6 +446,7 @@ export function Planchers({ d, update, locked, focusId }: SectionProps) {
     <section className="bloc">
       <h2>Planchers bas</h2>
       <Liste<PlancherBas>
+        pieces={nomsPieces(d)}
         items={d.planchersBas}
         focusId={focusId}
         disabled={locked}
@@ -574,6 +503,7 @@ export function Plafonds({ d, update, locked, focusId }: SectionProps) {
     <section className="bloc">
       <h2>Plafonds et toitures</h2>
       <Liste<PlancherHaut>
+        pieces={nomsPieces(d)}
         items={d.planchersHauts}
         focusId={focusId}
         disabled={locked}
@@ -630,6 +560,7 @@ export function Baies({ d, update, locked, focusId }: SectionProps) {
         <h2>Fenêtres et portes-fenêtres</h2>
         <p className="intro">Rattachez chaque fenêtre à son mur : sa surface est déduite du mur et son orientation reprise.</p>
         <Liste<Baie>
+          pieces={nomsPieces(d)}
           items={d.baies}
           focusId={focusId}
           disabled={locked}
@@ -768,6 +699,7 @@ export function Baies({ d, update, locked, focusId }: SectionProps) {
       <section className="bloc">
         <h2>Portes</h2>
         <Liste<Porte>
+          pieces={nomsPieces(d)}
           items={d.portes}
           disabled={locked}
           focusId={focusId}
@@ -871,6 +803,7 @@ export function Chauffages({ d, update, locked, focusId }: SectionProps) {
       <h2>Chauffage</h2>
       <p className="intro">Un système par générateur. Plusieurs systèmes se partagent la surface chauffée (ex. 80 % chaudière, 20 % radiateurs électriques).</p>
       <Liste<Chauffage>
+        pieces={nomsPieces(d)}
         items={d.chauffages}
         focusId={focusId}
         disabled={locked}
@@ -997,6 +930,7 @@ export function EauChaude({ d, update, locked, focusId }: SectionProps) {
     <section className="bloc">
       <h2>Eau chaude sanitaire</h2>
       <Liste<Ecs>
+        pieces={nomsPieces(d)}
         items={d.ecs}
         focusId={focusId}
         disabled={locked}
@@ -1094,6 +1028,7 @@ export function Climatisation({ d, update, locked, focusId }: SectionProps) {
       <h2>Climatisation</h2>
       <p className="intro">Seulement si le logement est équipé d’un système de refroidissement.</p>
       <Liste<Clim>
+        pieces={nomsPieces(d)}
         items={d.clims}
         focusId={focusId}
         disabled={locked}

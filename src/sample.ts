@@ -1,5 +1,6 @@
 import type { Baie, Dossier } from './model';
 import { uid } from './model';
+import { ddtVide } from './ddt/model';
 
 const iso = (methode: Dossier['murs'][0]['isolation']['methode'], extra = {}) => ({
   methode,
@@ -13,7 +14,7 @@ export function nouveauDossier(n: number): Dossier {
   const today = now.slice(0, 10);
   return {
     id: uid(),
-    reference: `DPE-${today.slice(0, 4)}-${String(n).padStart(5, '0')}`,
+    reference: `DDT-${today.slice(0, 4)}-${String(n).padStart(5, '0')}`,
     statut: 'BROUILLON',
     createdAt: now,
     updatedAt: now,
@@ -42,7 +43,8 @@ export function nouveauDossier(n: number): Dossier {
     ecs: [],
     clims: [],
     scenarios: [{ travaux: [] }, { travaux: [] }],
-    audit: []
+    audit: [],
+    ddt: ddtVide()
   };
 }
 

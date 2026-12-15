@@ -12,7 +12,14 @@ self.onmessage = (e: MessageEvent<{ id: number; dossier: Dossier; scenarios?: bo
     base,
     scenarios: base.ok
       ? dossier.scenarios.map((s) => (s.travaux.length ? strip(calculer(appliquerScenario(dossier, s.travaux))) : null))
-      : [null, null]
+      : [null, null],
+    audit: undefined as unknown
   };
+  // Audit énergétique : chaque étape cumule les travaux des étapes précédentes.
+  const a = dossier.ddt?.modules.includes('audit') && base.ok ? dossier.ddt.auditEnergetique : undefined;
+  if (a) {
+    const calc = (t: string[]) => (t.length ? strip(calculer(appliquerScenario(dossier, t))) : null);
+    res.audit = { etapes: a.etapes.map((_, k) => calc([...new Set(a.etapes.slice(0, k + 1).flat())])), global: calc(a.global) };
+  }
   (self as unknown as Worker).postMessage(res);
 };

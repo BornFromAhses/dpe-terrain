@@ -2,12 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { db } from './db';
 import type { Dossier } from './model';
+import { normaliserDdt } from './ddt/model';
 import type { Erreur, Resultat } from './engine/calcul';
 
 export type ScenarioRes = (Omit<Resultat, 'dpe'> | Erreur) | null;
 export interface Calcul {
   base: Resultat | Erreur;
   scenarios: ScenarioRes[];
+  audit?: { etapes: ScenarioRes[]; global: ScenarioRes };
 }
 
 const verrouille = (d: Dossier) => d.statut === 'TRANSMIS_ADEME' || d.statut === 'ANNULE_REMPLACE';
@@ -19,6 +21,7 @@ export function useDossier(id: string) {
 
   useEffect(() => {
     db.dossiers.get(id).then((x) => {
+      if (x) normaliserDdt(x);
       latest.current = x ?? null;
       setD(x ?? null);
     });
@@ -58,8 +61,8 @@ export function useDossier(id: string) {
       }
       latest.current = next;
       setD(next);
-      clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, 500);
+      // Écrit au plus tard 500 ms après la première modification non enregistrée, même en saisie continue.
+      timer.current ??= window.setTimeout(flush, 500);
     },
     [flush]
   );

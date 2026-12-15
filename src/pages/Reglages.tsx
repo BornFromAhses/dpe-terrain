@@ -1,7 +1,26 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { db, profilVide, type Profil } from '../db';
-import { Field, Text, Toggle } from '../ui/fields';
+import { avecDefauts, db, type Profil } from '../db';
+import { CERTIFICATIONS } from '../ddt/catalogues';
+import { MODULES, totalHt } from '../ddt/regles';
+import { telecharger } from '../lib/backup';
+import { Field, Num, Select, Text, Toggle } from '../ui/fields';
+import { versCsv } from './ddt/commun';
+
+/** Journal des factures émises sur cet appareil, pour la comptabilité. */
+async function exporterFactures() {
+  const ds = await db.dossiers.toArray();
+  const rows: (string | number)[][] = [['Numéro', 'Date', 'Client', 'Dossier', 'Bien', 'HT', 'TVA', 'TTC', 'Règlement']];
+  for (const d of ds) {
+    const f = d.ddt?.admin?.facture;
+    if (!f) continue;
+    const ht = totalHt(f.lignes);
+    const tva = Math.round(ht * f.tva) / 100;
+    rows.push([f.numero, f.date, d.commanditaire.nom, d.reference, d.adresse.label, ht.toFixed(2).replace('.', ','), tva.toFixed(2).replace('.', ','), (ht + tva).toFixed(2).replace('.', ','), d.ddt.admin.paiement]);
+  }
+  rows.splice(1, rows.length, ...rows.slice(1).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  telecharger(new Blob([versCsv(rows)], { type: 'text/csv' }), `factures-${new Date().toISOString().slice(0, 10)}.csv`);
+}
 
 export function Reglages() {
   const p = useLiveQuery(() => db.profil.get('profil'), []);
@@ -13,7 +32,7 @@ export function Reglages() {
       if (e) setQuota({ usage: e.usage ?? 0, quota: e.quota ?? 0, persist });
     })();
   }, []);
-  const v = p ?? profilVide;
+  const v = avecDefauts(p);
   const set = (patch: Partial<Profil>) => db.profil.put({ ...v, ...patch });
   const expire = v.finValidite && v.finValidite < new Date().toISOString().slice(0, 10);
   const mo = (n: number) => `${(n / 1024 / 1024).toFixed(n > 1e9 ? 0 : 1).replace('.', ',')} Mo`;
@@ -50,6 +69,59 @@ export function Reglages() {
             <Text value={v.assurance} onChange={(assurance) => set({ assurance })} placeholder="Assureur et numéro de police" />
           </Field>
         </div>
+      </section>
+      <section className="bloc">
+        <h2>Certifications par diagnostic</h2>
+        <p className="intro">Chaque diagnostic vérifie avant clôture qu’une certification valide à la date de visite couvre son domaine. Mesurage et ERP n’en demandent pas.</p>
+        {(v.certifications ?? []).map((c, i) => {
+          const maj = (patch: Partial<typeof c>) => set({ certifications: v.certifications!.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+          const exp = c.finValidite && c.finValidite < new Date().toISOString().slice(0, 10);
+          return (
+            <div className="sous-bloc grid" key={i}>
+              <Field label="Domaine">
+                <Select value={c.domaine} options={CERTIFICATIONS.map((k) => ({ value: k.domaine, label: k.libelle }))} onChange={(domaine) => maj({ domaine })} />
+              </Field>
+              <Field label="Organisme">
+                <Text value={c.organisme} onChange={(organisme) => maj({ organisme })} />
+              </Field>
+              <Field label="N° de certificat">
+                <Text value={c.numero} onChange={(numero) => maj({ numero })} />
+              </Field>
+              <Field label="Fin de validité" hint={exp ? <span className="err">Expirée</span> : undefined}>
+                <Text type="date" value={c.finValidite} onChange={(finValidite) => maj({ finValidite })} />
+              </Field>
+              <button type="button" className="btn ghost danger" onClick={() => set({ certifications: v.certifications!.filter((_, j) => j !== i) })}>
+                Retirer
+              </button>
+            </div>
+          );
+        })}
+        <button type="button" className="btn add" onClick={() => set({ certifications: [...(v.certifications ?? []), { domaine: CERTIFICATIONS.find((k) => !v.certifications?.some((x) => x.domaine === k.domaine))?.domaine ?? 'dpe', organisme: v.organisme, numero: '', finValidite: '' }] })}>
+          + Certification
+        </button>
+      </section>
+      <section className="bloc">
+        <h2>Tarifs et facturation</h2>
+        <div className="grid">
+          {MODULES.map((m) => (
+            <Field key={m.id} label={m.label}>
+              <Num value={v.tarifs?.[m.id]} unit="€ HT" onChange={(t) => set({ tarifs: { ...v.tarifs, [m.id]: t ?? 0 } })} />
+            </Field>
+          ))}
+          <Field label="TVA">
+            <Num value={v.tva} unit="%" onChange={(tva) => set({ tva: tva ?? 20 })} />
+          </Field>
+          <Field label="SIRET">
+            <Text value={v.siret} onChange={(siret) => set({ siret })} />
+          </Field>
+          <Field label="Conditions de paiement" wide>
+            <Text value={v.conditionsPaiement} placeholder="Paiement à réception…" onChange={(conditionsPaiement) => set({ conditionsPaiement })} />
+          </Field>
+        </div>
+        <p className="note">Dernière facture émise sur cet appareil : {v.compteurFacture ? `n° ${v.compteurFacture.n} de ${v.compteurFacture.annee}` : 'aucune'}. Émettez les factures depuis un seul appareil pour garder une numérotation continue.</p>
+        <button type="button" className="btn" onClick={exporterFactures}>
+          Exporter le journal des factures (CSV)
+        </button>
       </section>
       <section className="bloc">
         <h2>Cabinet</h2>

@@ -15,7 +15,18 @@ export type SectionId =
   | 'ecs'
   | 'clim'
   | 'scenarios'
-  | 'bilan';
+  | 'bilan'
+  | 'mission'
+  | 'pieces'
+  | 'odm'
+  | 'synthese'
+  | 'mesurage'
+  | 'elec'
+  | 'gaz'
+  | 'amiante'
+  | 'plomb'
+  | 'erp'
+  | 'audit';
 
 export interface Anomalie {
   section: SectionId;
@@ -53,12 +64,12 @@ export function controler(d: Dossier): Anomalie[] {
   const bloq = (section: SectionId, message: string, elementId?: string) => a.push({ section, message, elementId, niveau: 'bloquant' });
   const alerte = (section: SectionId, message: string, elementId?: string) => a.push({ section, message, elementId, niveau: 'alerte' });
 
-  if (!d.adresse.label) bloq('general', 'Adresse du bien manquante');
+  if (!d.adresse.label) bloq('mission', 'Adresse du bien manquante');
   if (!g.sref || g.sref <= 0) bloq('general', 'Surface de référence nulle');
   if (!g.zone) bloq('general', 'Zone climatique non déterminée');
   if (!g.periode) bloq('general', 'Période de construction manquante');
   if (!g.hsp || g.hsp < 1.8 || g.hsp > 6) alerte('general', 'Hauteur sous plafond inhabituelle');
-  if (!d.commanditaire.nom) alerte('general', 'Nom du commanditaire manquant');
+  if (!d.commanditaire.nom) alerte('mission', 'Nom du commanditaire manquant');
 
   if (!d.murs.length) bloq('murs', 'Aucun mur saisi');
   d.murs.forEach((m) => {
