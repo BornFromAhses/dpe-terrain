@@ -29,7 +29,7 @@ const KG_CO2_PAR_KM = 0.193;
 
 type Sortie = Record<string, Record<string, number> & { sortie_par_energie?: Record<string, number | string>[] }>;
 
-export function Rapport({ d, r, calcul, onClose }: { d: Dossier; r: Resultat; calcul: Calcul; onClose: () => void }) {
+export function Rapport({ d, r, calcul, onClose, integre }: { d: Dossier; r: Resultat; calcul: Calcul; onClose: () => void; integre?: boolean }) {
   const p = useLiveQuery(() => db.profil.get('profil'), []);
   const [qr, setQr] = useState<string>();
   useEffect(() => {
@@ -60,14 +60,14 @@ export function Rapport({ d, r, calcul, onClose }: { d: Dossier; r: Resultat; ca
 
   return (
     <div className="rapport">
-      <div className="rapport-barre no-print">
+      {!integre && <div className="rapport-barre no-print">
         <button className="btn ghost" onClick={onClose}>
           ‹ Retour au dossier
         </button>
         <button className="btn primary" onClick={() => window.print()}>
           Imprimer ou enregistrer en PDF
         </button>
-      </div>
+      </div>}
 
       {/* ------------------------------------------------------------ page 1 */}
       <article className="page dpe">

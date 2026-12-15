@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { db } from '../db';
 import { importerArchive } from '../lib/backup';
 import { dossierDemo, dossierDemoCorrige, nouveauDossier } from '../sample';
+import { MODULES } from '../ddt/regles';
 
 const STATUTS: Record<string, string> = {
   BROUILLON: 'Brouillon',
@@ -21,7 +22,7 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
   const creer = async () => {
     const d = nouveauDossier((await db.dossiers.count()) + 1);
     await db.dossiers.put(d);
-    nav(`#/d/${d.id}/general`);
+    nav(`#/d/${d.id}/mission`);
   };
   // Deux versions de la même maison : saisie du rapport, et saisie corrigée par le propriétaire.
   const demos = async () => {
@@ -48,7 +49,7 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
       <div className="accueil-tete">
         <h1>Mes diagnostics</h1>
         <button className="btn primary grand" onClick={() => creer()}>
-          + Nouveau DPE
+          + Nouveau dossier
         </button>
       </div>
       {(dossiers?.length ?? 0) > 3 && <input className="input recherche" type="search" placeholder="Rechercher une adresse, une référence, un client" value={q} onChange={(e) => setQ(e.target.value)} />}
@@ -57,7 +58,7 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
       {dossiers && dossiers.length === 0 && (
         <div className="bienvenue">
           <h2>Aucun dossier sur cet appareil</h2>
-          <p>Créez votre premier DPE, ou ouvrez la maison de démonstration pour découvrir l’app : tout fonctionne aussi sans réseau.</p>
+          <p>Créez votre premier dossier (DPE et autres diagnostics pour un même client et un même bien), ou ouvrez la maison de démonstration pour découvrir l’app : tout fonctionne aussi sans réseau.</p>
           <button className="btn" onClick={demos}>
             Ajouter la maison de démonstration
           </button>
@@ -68,11 +69,18 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
         <ul className="dossiers">
           {enCours.map((d) => (
             <li key={d.id}>
-              <a href={`#/d/${d.id}/general`} className="dossier-ligne">
+              <a href={`#/d/${d.id}/mission`} className="dossier-ligne">
                 <b>{d.adresse.label || 'Adresse à saisir'}</b>
                 <span>
                   {d.reference}
                   {d.commanditaire.nom && ` · ${d.commanditaire.nom}`} · visite le {new Date(d.dateVisite).toLocaleDateString('fr-FR')}
+                </span>
+                <span className="mods">
+                  {MODULES.filter((m) => (d.ddt?.modules ?? ['dpe']).includes(m.id)).map((m) => (
+                    <span key={m.id} className={'tag' + (d.ddt?.admin?.clos?.[m.id] ? ' tag-ok' : '')}>
+                      {m.court}
+                    </span>
+                  ))}
                 </span>
                 <span className={'statut s-' + d.statut}>{STATUTS[d.statut]}</span>
               </a>

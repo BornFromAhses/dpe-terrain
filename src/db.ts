@@ -16,6 +16,15 @@ export interface Profil {
   adresseCabinet: string;
   telephone: string;
   email: string;
+  /** Certifications nominatives par domaine (DPE, amiante, plomb, électricité, gaz…) */
+  certifications?: { domaine: string; numero: string; organisme: string; finValidite: string }[];
+  /** Tarifs HT par diagnostic, pour le devis de l'ordre de mission */
+  tarifs?: Record<string, number>;
+  tva?: number; // %
+  siret?: string;
+  conditionsPaiement?: string;
+  /** Dernier numéro de facture émis : la numérotation est séquentielle et sans trou. */
+  compteurFacture?: { annee: number; n: number };
 }
 
 class Db extends Dexie {
@@ -49,6 +58,18 @@ export const profilVide: Profil = {
   telephone: '',
   email: ''
 };
+
+/** Profil complété des réglages ajoutés après sa création. */
+export const avecDefauts = (p: Profil | undefined): Profil => ({ ...profilVide, certifications: [], tarifs: {}, tva: 20, ...p });
+
+/** Certification valide pour un domaine à une date (AAAA-MM-JJ). */
+export function certificationValide(p: Profil | undefined, domaine: string, date: string) {
+  const c = p?.certifications?.find((x) => x.domaine === domaine || x.domaine === domaine + '_mention');
+  if (c) return c.numero && c.finValidite >= date ? c : null;
+  // Ancien profil : le certificat DPE unique
+  if (domaine === 'dpe' && p?.numeroCertificat && p.finValidite >= date) return { domaine, numero: p.numeroCertificat, organisme: p.organisme, finValidite: p.finValidite };
+  return null;
+}
 
 /** Demande au navigateur de ne jamais évincer les données (dossiers terrain). */
 export async function demanderPersistance() {

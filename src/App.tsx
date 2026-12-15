@@ -117,7 +117,7 @@ export default function App() {
         </div>
       )}
       {dossier ? (
-        <DossierPage key={id} id={id} section={(section as SectionId) || 'general'} focus={focus} nav={nav} enLigne={enLigne} />
+        <DossierPage key={id} id={id} section={(section as SectionId) || 'mission'} focus={focus} nav={nav} enLigne={enLigne} />
       ) : route === 'reglages' ? (
         <Reglages />
       ) : (

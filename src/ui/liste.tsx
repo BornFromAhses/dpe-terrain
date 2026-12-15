@@ -17,7 +17,9 @@ export function Liste<T extends Element>({
   ajouter,
   vide,
   disabled,
-  focusId
+  focusId,
+  pieces: choixPieces = PIECES,
+  sansPiece
 }: {
   items: T[];
   onChange: (items: T[], champ: string) => void;
@@ -29,6 +31,10 @@ export function Liste<T extends Element>({
   vide: string;
   disabled?: boolean;
   focusId?: string;
+  /** Pièces proposées (celles du dossier si elles existent) */
+  pieces?: string[];
+  /** L'élément est lui-même une pièce : pas de champ « Pièce » */
+  sansPiece?: boolean;
 }) {
   const [ouvert, setOuvert] = useState<string | undefined>(focusId);
   const [piece, setPiece] = useState<string>('');
@@ -64,7 +70,7 @@ export function Liste<T extends Element>({
             <button type="button" className="carte-tete" onClick={() => setOuvert(open ? undefined : x.id)} aria-expanded={open}>
               <span className="carte-titre">
                 <b>{x.libelle || 'Sans nom'}</b>
-                {x.piece && <span className="tag">{x.piece}</span>}
+                {x.piece && !sansPiece && <span className="tag">{x.piece}</span>}
                 {x.photos.length > 0 && <span className="tag">{x.photos.length} photo{x.photos.length > 1 ? 's' : ''}</span>}
               </span>
               <span className="carte-resume">{resume(x)}</span>
@@ -77,10 +83,10 @@ export function Liste<T extends Element>({
                     <span className="field-label">Nom</span>
                     <input className="input" value={x.libelle} disabled={disabled} onChange={(e) => set(x.id)({ libelle: e.target.value } as Partial<T>)} />
                   </label>
-                  <label className="field">
+                  {!sansPiece && <label className="field">
                     <span className="field-label">Pièce</span>
                     <input className="input" list="pieces" value={x.piece ?? ''} placeholder="Facultatif" disabled={disabled} onChange={(e) => set(x.id)({ piece: e.target.value } as Partial<T>)} />
-                  </label>
+                  </label>}
                 </div>
                 {editeur(x, set(x.id))}
                 <label className="field">
@@ -135,7 +141,7 @@ export function Liste<T extends Element>({
         </button>
       )}
       <datalist id="pieces">
-        {PIECES.map((p) => (
+        {choixPieces.map((p) => (
           <option key={p} value={p} />
         ))}
       </datalist>

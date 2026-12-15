@@ -1,4 +1,5 @@
 // Modèle métier de l'app (saisie terrain). Converti au format XML ADEME par engine/builder.ts.
+import type { Ddt } from './ddt/model';
 
 export type Source = 'defaut' | 'mesure' | 'justificatif';
 export type Statut = 'BROUILLON' | 'TERRAIN_EN_COURS' | 'PRET_A_TRANSMETTRE' | 'TRANSMIS_ADEME' | 'ANNULE_REMPLACE';
@@ -236,6 +237,8 @@ export interface Dossier {
   clims: Clim[];
   scenarios: [Scenario, Scenario];
   audit: AuditEntry[];
+  /** Mission multi-diagnostics : modules actifs, pièces communes et données de chaque diagnostic. */
+  ddt: Ddt;
 }
 
 export const uid = () => crypto.randomUUID();
