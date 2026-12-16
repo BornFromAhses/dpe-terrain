@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../db';
 import { importerArchive } from '../lib/backup';
-import { dossierDemo, dossierDemoCorrige, nouveauDossier } from '../sample';
+import { dossierDemoCorrige, nouveauDossier } from '../sample';
 import { MODULES } from '../ddt/regles';
 
 const STATUTS: Record<string, string> = {
@@ -12,6 +12,20 @@ const STATUTS: Record<string, string> = {
   TRANSMIS_ADEME: 'Transmis',
   ANNULE_REMPLACE: 'Remplacé'
 };
+
+const DEMO = dossierDemoCorrige().reference;
+
+/** Supprime les maisons de démonstration (et leurs photos), sauf la plus récente de référence `garder`. */
+async function supprimerDemos(garder?: string) {
+  const demos = (await db.dossiers.orderBy('updatedAt').reverse().toArray()).filter((d) => d.reference.startsWith('DÉMO'));
+  const garde = demos.find((d) => d.reference === garder);
+  const ids = demos.filter((d) => d !== garde).map((d) => d.id);
+  if (!ids.length) return;
+  await db.transaction('rw', db.dossiers, db.photos, async () => {
+    await db.dossiers.bulkDelete(ids);
+    await db.photos.where('dossierId').anyOf(ids).delete();
+  });
+}
 
 export function Accueil({ nav }: { nav: (h: string) => void }) {
   const dossiers = useLiveQuery(() => db.dossiers.orderBy('updatedAt').reverse().toArray(), []);
@@ -24,10 +38,14 @@ export function Accueil({ nav }: { nav: (h: string) => void }) {
     await db.dossiers.put(d);
     nav(`#/d/${d.id}/mission`);
   };
-  // Deux versions de la même maison : saisie du rapport, et saisie corrigée par le propriétaire.
+  // Une seule maison de démonstration : la dernière version, sans les copies précédentes.
   const demos = async () => {
-    await db.dossiers.bulkPut([dossierDemoCorrige(), dossierDemo()]);
+    await supprimerDemos();
+    await db.dossiers.put(dossierDemoCorrige());
   };
+  useEffect(() => {
+    supprimerDemos(DEMO);
+  }, []);
   const importer = async (f: File | undefined) => {
     if (!f) return;
     const mdp = window.prompt('Mot de passe de la sauvegarde');
