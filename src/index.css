@@ -1,6 +1,7 @@
 /* DPE terrain. Interface sobre, lisible en plein soleil ; seule l'étiquette DPE porte la couleur. */
-:root {
-  color-scheme: light only;
+/* Les pages imprimables (.page) restent des feuilles claires, même quand le téléphone est en mode sombre. */
+:root,
+.page {
   --fond: #eef2f1;
   --carte: #ffffff;
   --encre: #142826;
@@ -15,6 +16,11 @@
   --rouge-fond: #fdeceb;
   --vert: #1f7a4d;
   --vert-fond: #e6f4ec;
+  --bord: #b9c7c4;
+}
+:root {
+  /* Thème sombre fourni par l'app : sans lui, les navigateurs (Samsung Internet, Chrome) inversent les couleurs eux-mêmes. */
+  color-scheme: light dark;
   --r: 10px;
   --tap: 48px;
   font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
@@ -24,6 +30,31 @@
   background: var(--fond);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0e1716;
+    --carte: #172422;
+    --encre: #e3ecea;
+    --encre-2: #a5b8b4;
+    --ligne: #2c3e3b;
+    --bord: #3d524f;
+    --marque: #1f5c57;
+    --marque-2: #2a7770;
+    --survol: #22312f;
+    --ambre: #f0b552;
+    --ambre-fond: #3a2a0c;
+    --rouge: #ff8a7f;
+    --rouge-fond: #3d1714;
+    --vert: #6fd39f;
+    --vert-fond: #12301f;
+  }
+  a {
+    color: #8fd3ca;
+  }
+  body .rapport {
+    background: #0b1312;
+  }
 }
 * {
   box-sizing: border-box;
@@ -307,9 +338,9 @@ a {
   width: 100%;
   min-height: var(--tap);
   padding: 0.55rem 0.8rem;
-  border: 1px solid #b9c7c4;
+  border: 1px solid var(--bord);
   border-radius: var(--r);
-  background: #fff;
+  background: var(--carte);
   font: inherit;
   color: var(--encre);
 }
@@ -384,9 +415,9 @@ textarea.input {
   padding: 0 1rem;
   display: flex;
   align-items: center;
-  border: 1px solid #b9c7c4;
+  border: 1px solid var(--bord);
   border-radius: var(--r);
-  background: #fff;
+  background: var(--carte);
   cursor: pointer;
   font-weight: 700;
   font-size: 0.95rem;
@@ -421,7 +452,7 @@ textarea.input {
   width: 46px;
   height: 28px;
   border-radius: 14px;
-  background: #b9c7c4;
+  background: var(--bord);
   position: relative;
   transition: background 0.15s;
 }
@@ -756,7 +787,7 @@ details summary {
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.6rem 0.8rem calc(env(safe-area-inset-bottom) + 0.6rem);
-  background: rgba(238, 242, 241, 0.94);
+  background: color-mix(in srgb, var(--fond) 94%, transparent);
   backdrop-filter: blur(6px);
   border-top: 1px solid var(--ligne);
 }
@@ -782,7 +813,7 @@ details summary {
   padding: 0 0.9rem;
   border-radius: 20px;
   border: 1px solid var(--ligne);
-  background: #fff;
+  background: var(--carte);
   font: inherit;
   font-size: 0.9rem;
   white-space: nowrap;
@@ -796,7 +827,7 @@ details summary {
 .carte {
   border: 1px solid var(--ligne);
   border-radius: 12px;
-  background: #fff;
+  background: var(--carte);
   scroll-margin-top: calc(var(--hb, 72px) + 76px);
 }
 .carte.open {
@@ -893,9 +924,9 @@ details summary {
   gap: 0.5rem;
   padding: 0.4rem 0.8rem;
   text-align: left;
-  border: 1px solid #b9c7c4;
+  border: 1px solid var(--bord);
   border-radius: var(--r);
-  background: #fff;
+  background: var(--carte);
   font: inherit;
   font-size: 0.92rem;
   font-weight: 700;
@@ -919,7 +950,7 @@ details summary {
   margin: 4px 0 0;
   padding: 0.3rem;
   list-style: none;
-  background: #fff;
+  background: var(--carte);
   border: 1px solid var(--ligne);
   border-radius: var(--r);
   box-shadow: 0 10px 30px rgba(20, 40, 38, 0.18);
@@ -948,7 +979,7 @@ details summary {
 .photo-add {
   min-height: 72px;
   min-width: 120px;
-  border: 2px dashed #b9c7c4;
+  border: 2px dashed var(--bord);
   border-radius: var(--r);
   background: var(--fond);
   display: flex;
@@ -1003,7 +1034,7 @@ details summary {
   padding: 1rem;
 }
 .sheet {
-  background: #fff;
+  background: var(--carte);
   border-radius: 16px;
   padding: 1.3rem;
   width: min(560px, 100%);
@@ -1078,7 +1109,7 @@ details summary {
 }
 .travail.on {
   border-color: var(--marque);
-  background: #f2f7f6;
+  background: var(--survol);
 }
 .projection {
   border-top: 1px solid var(--ligne);
@@ -1311,7 +1342,6 @@ details summary {
   display: flex;
   flex-direction: column;
   gap: 2.4mm;
-  color-scheme: light;
 }
 .rapport > article:nth-of-type(2) { --fond: #e6f5ee; }
 .rapport > article:nth-of-type(3) { --fond: #fdeef4; }
@@ -1450,12 +1480,13 @@ details summary {
 .dpe-ref dt { color: #5c6a74; }
 .dpe-ref dd { margin: 0; }
 
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
   .page.dpe { min-height: 0; padding: 4mm; font-size: 8.5pt; }
   .dpe-perf, .dpe-grille2, .dpe-notes, .dpe-usage, .dpe-evol, .dpe-diag > div { grid-template-columns: 1fr; }
   .dpe-titre { grid-template-columns: auto 1fr; }
   .dpe-numero { grid-column: 1 / -1; text-align: left; }
-  .dpe-conso, .dpe-table { display: block; overflow-x: auto; }
+  /* tableaux larges : défilement horizontal dans la page plutôt que débordement de l'écran */
+  .dpe-conso, .dpe-table, .dpe-fiche { display: block; overflow-x: auto; }
 }
 
 /* ---------- responsive : iPad portrait et téléphone ---------- */
@@ -1638,7 +1669,7 @@ details summary {
   padding: 0 0.8rem;
   border: 1px solid var(--ligne);
   border-radius: var(--r);
-  background: #fff;
+  background: var(--carte);
   font: inherit;
   font-size: 0.92rem;
   cursor: pointer;
@@ -1928,6 +1959,9 @@ details summary {
 }
 
 /* ---------- DDT imprimable ---------- */
+.page {
+  color-scheme: light;
+}
 .page.ddt {
   font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
   background: #fff;
@@ -2122,15 +2156,15 @@ details summary {
     box-shadow: none;
   }
   /* une page = une feuille ; seule l'annexe s'étale sur plusieurs feuilles */
+  /* Hauteur libre : les navigateurs mobiles (Safari iOS) imposent leurs marges, une page à hauteur
+     fixe déborderait alors sur la feuille suivante et décalerait tout le reste du rapport. */
+  .page,
   .page.dpe {
-    height: 296mm;
+    width: auto;
     min-height: 0;
     margin: 0;
-    overflow: hidden;
   }
-  .rapport > article.page.dpe:nth-of-type(n + 7) {
-    height: auto;
-  }
+  .dpe-cadre, .dpe-perf, .dpe-ges-cadre, .dpe-evol-bloc, .dpe-maison { break-inside: avoid; }
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

@@ -76,6 +76,10 @@ export function DossierPage({ id, section, focus, nav, enLigne }: { id: string; 
   const { c, enCours } = useCalcul(d);
   const [detail, setDetail] = useState(false);
   const [rapport, setRapport] = useState<'dpe' | 'ddt' | 'facture' | null>(null);
+  // Un rapport s'ouvre toujours en haut de la première page, pas à la hauteur du bouton qui l'a ouvert.
+  useEffect(() => {
+    if (rapport) window.scrollTo(0, 0);
+  }, [rapport]);
   const tete = useRef<HTMLElement>(null);
 
   // Hauteur réelle du bandeau (variable selon l'écran) : les onglets se collent juste dessous.
